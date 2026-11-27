@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planificador WiFi Mesh</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: pila de instrumento. Encabezado, plano que ocupa todo el medio, rótulo de lectura y riel de herramientas al alcance del pulgar */
+  --ink:#0c1526;        /* fondo de plano (cianotipo) */
+  --panel:#121e35;
+  --panel-2:#1a2946;
+  --line:#2b3f66;
+  --paper:#e9f1ff;      /* tinta clara */
+  --muted:#93a6c8;
+  --accent:#7fd4ff;
+  --accent-ink:#06223a;
+  --ok:#3fcf8e; --warn:#f5b83d; --bad:#ff5d6c;
+  --f-display:'Barlow Condensed','Arial Narrow',sans-serif;
+  --f-body:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --f-mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--paper);font:400 14px/1.4 var(--f-body);overflow:hidden;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#app{height:100%;display:flex;flex-direction:column;min-width:0}
+
+.top{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.top h1{margin:0;font:600 18px/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top h1 span{color:var(--accent)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;flex:none}
+.seg button{background:transparent;border:0;padding:6px 10px;font:500 13px/1 var(--f-display);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);min-height:32px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.ghost{background:transparent;border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-height:32px;font:500 13px/1 var(--f-display);letter-spacing:.05em;text-transform:uppercase;color:var(--paper);flex:none}
+
+.row2{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;background:var(--panel);overflow-x:auto;scrollbar-width:none}
+.row2::-webkit-scrollbar{display:none}
+.row2 .seg button{padding:6px 8px}
+.chips{display:flex;gap:6px;padding:6px 12px 8px;overflow-x:auto;background:var(--panel);border-bottom:1px solid var(--line);scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;display:inline-flex;align-items:center;gap:6px;background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:4px 10px 4px 8px;font-size:12.5px;min-height:28px;white-space:nowrap}
+.chip i{width:9px;height:9px;border-radius:50%;flex:none}
+.chip small{color:var(--muted);font:400 11px var(--f-mono)}
+.chip[aria-pressed="true"]{border-color:var(--accent);background:#1d3557}
+
+.stage{position:relative;flex:1;min-height:0;background:var(--ink)}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.legend{position:absolute;left:10px;top:10px;background:rgba(12,21,38,.86);border:1px solid var(--line);border-radius:6px;padding:6px 8px 5px;width:172px;pointer-events:none}
+.legend b{display:block;white-space:nowrap;font:500 11px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.legend .bar{height:8px;border-radius:2px;background:linear-gradient(90deg,#54163e 0%,#ba243c 22%,#ec602a 34%,#f6b22c 46%,#bcd63e 60%,#3ec070 76%,#1aaaa0 96%)}
+.legend .tk{position:relative;height:14px;font:400 10px/14px var(--f-mono);color:var(--paper)}
+.legend .tk span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.fabs{position:absolute;right:10px;top:10px;display:flex;gap:6px}
+.fab{width:38px;height:38px;border-radius:8px;border:1px solid var(--line);background:rgba(12,21,38,.86);display:grid;place-items:center;color:var(--paper)}
+.fab:disabled{opacity:.35}
+.fab svg,.tools svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.info{position:absolute;left:10px;right:10px;bottom:8px;display:flex;justify-content:center;pointer-events:none}
+.info>div{pointer-events:auto;max-width:100%;background:rgba(12,21,38,.92);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:12.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.info .num{font:500 14px var(--f-mono)}
+.info button{background:var(--accent);color:var(--accent-ink);border:0;border-radius:4px;padding:4px 8px;font:600 12px var(--f-display);letter-spacing:.05em;text-transform:uppercase}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+
+.matbar{display:none;gap:6px;padding:6px 12px;overflow-x:auto;background:var(--panel);border-top:1px solid var(--line);scrollbar-width:none}
+.matbar.on{display:flex}
+.matbar .chip small{font-family:var(--f-mono)}
+
+/* rótulo de plano: celdas con etiqueta chica y valor mono, separadas por filetes */
+.block{display:flex;align-items:stretch;border-top:1px solid var(--line);background:var(--panel)}
+.block .cells{flex:1;min-width:0;display:flex;background:transparent;border:0;padding:0;text-align:left}
+.cell{padding:6px 9px;border-right:1px solid var(--line);min-width:0;flex:none}
+.cell:last-child{flex:1;border-right:0;overflow:hidden}
+.cell .k{display:block;white-space:nowrap;font:500 10.5px/1.1 var(--f-display);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);pointer-events:none}
+.cell .v{font:500 16px/1.25 var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cell .v.s{font:500 13px/1.55 var(--f-body);display:flex;align-items:center;gap:6px}
+.primary{background:var(--accent);color:var(--accent-ink);border:0;font:600 14.5px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;padding:0 12px;flex:none}
+.primary:disabled{opacity:.5}
+
+.tools{display:flex;border-top:1px solid var(--line);background:var(--panel)}
+.tools button{flex:1;min-width:0;background:transparent;border:0;padding:7px 1px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font:500 11.5px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;border-top:2px solid transparent;margin-top:-1px}
+.tools button[aria-pressed="true"]{color:var(--accent);border-top-color:var(--accent)}
+
+.scrim{position:fixed;inset:0;background:rgba(4,9,18,.55);opacity:0;pointer-events:none;transition:opacity .18s}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;max-height:82%;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;transform:translateY(105%);transition:transform .2s ease-out;visibility:hidden}
+.sheet.on{transform:none;visibility:visible}
+.sheet.low{max-height:52%}
+.sheet-head{display:flex;align-items:center;gap:8px;padding:10px 12px 8px 16px;border-bottom:1px solid var(--line)}
+.sheet-head h2{flex:1;margin:0;font:600 18px/1.1 var(--f-display);letter-spacing:.04em;text-transform:uppercase}
+.sheet-body{overflow-y:auto;padding:14px 16px 20px;display:flex;flex-direction:column;gap:14px}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fld>span,.h3{font:500 11.5px/1.2 var(--f-display);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.fld input,.fld select,.fld textarea{background:var(--ink);border:1px solid var(--line);border-radius:6px;padding:9px 10px;min-height:40px;width:100%;font-size:15px}
+.fld textarea{font:400 11px/1.4 var(--f-mono);min-height:70px;resize:vertical}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px}
+.btn{background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:9px 12px;min-height:40px;font-weight:500;font-size:13.5px}
+.btn.acc{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.btn.del{color:var(--bad);border-color:#5a2b3a}
+.note{font-size:12.5px;color:var(--muted);margin:0}
+.box{border:1px solid var(--line);border-left-width:3px;border-radius:4px;padding:8px 10px;background:var(--ink);font-size:13px}
+.box.ok{border-left-color:var(--ok)}.box.warn{border-left-color:var(--warn)}.box.bad{border-left-color:var(--bad)}
+.box b{display:block;font-weight:600;margin-bottom:2px}
+.box .num{font-family:var(--f-mono)}
+.list{display:flex;flex-direction:column;gap:8px}
+.typeb{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:center;text-align:left;background:var(--ink);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.typeb em{grid-row:span 2;width:36px;height:36px;border-radius:50%;border:2px solid var(--accent);display:grid;place-items:center;font:600 15px var(--f-display);font-style:normal;color:var(--accent)}
+.typeb b{font-weight:600}.typeb small{color:var(--muted);font-size:12px}
+.typeb:disabled{opacity:.4}
+.tips{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.check{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+.toast{position:fixed;left:12px;right:12px;top:136px;margin:0 auto;max-width:440px;background:var(--paper);color:var(--accent-ink);border-radius:8px;padding:10px 14px;font-size:13.5px;font-weight:500;opacity:0;transform:translateY(-8px);transition:opacity .2s,transform .2s;pointer-events:none;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.toast.on{opacity:1;transform:none}
+.medbar{display:none;flex-direction:column;gap:7px;padding:8px 12px;background:var(--panel);border-top:1px solid var(--line)}
+.medbar.on{display:flex}
+.live{display:flex;align-items:center;gap:10px;min-height:40px}
+.live .big{font:500 23px/1 var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap;display:flex;align-items:center;gap:7px}
+.live .txt{flex:1;min-width:0;font-size:12.5px;line-height:1.3}
+.live .txt b{display:block;font-weight:600}
+.live .btn{flex:none;min-height:36px;padding:6px 10px;font-size:12.5px}
+.medrow{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;align-items:center}
+.medrow::-webkit-scrollbar{display:none}
+.medrow .btn{min-height:34px;padding:6px 10px;font-size:12.5px;white-space:nowrap;flex:none}
+.medrow .seg button{min-height:34px}
+.bs{font:400 11.5px/1.5 var(--f-mono);color:var(--muted);word-break:break-all}
+@media (prefers-reduced-motion:reduce){.sheet,.scrim,.toast{transition:none}}
+@media (max-width:359px){.top h1{font-size:16px}.seg button{padding:6px 7px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <h1>Plano <span>WiFi</span></h1>
+    <div class="seg" id="bandSeg" role="group" aria-label="Banda">
+      <button type="button" data-band="24">2.4</button><button type="button" data-band="5">5 GHz</button>
+    </div>
+    <button type="button" class="ghost" id="btnHome">Vivienda</button>
+  </header>
+  <div class="row2">
+    <div class="seg" id="floorTabs" role="group" aria-label="Planta"></div>
+    <div class="seg" id="modeSeg" role="group" aria-label="Qué muestra el mapa">
+      <button type="button" data-mode="signal">Señal</button><button type="button" data-mode="quality">Calidad</button><button type="button" data-mode="zones">Zonas</button><button type="button" data-mode="meas">Medido</button>
+    </div>
+  </div>
+  <div class="chips" id="devChips" aria-label="Ver la señal de un solo equipo"></div>
+  <main class="stage" id="stage">
+    <canvas id="cv" aria-label="Plano de la planta con mapa de calor de señal"></canvas>
+    <div class="legend" id="legend"></div>
+    <div class="fabs">
+      <button type="button" class="fab" id="btnUndo" aria-label="Deshacer" title="Deshacer"><svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4"/><path d="M4 9h10a6 6 0 0 1 0 12h-4"/></svg></button>
+      <button type="button" class="fab" id="btnFit" aria-label="Centrar plano" title="Centrar plano"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+    <div class="info" id="info"></div>
+  </main>
+  <div class="matbar" id="matBar" aria-label="Material de la pared"></div>
+  <div class="medbar" id="medBar" aria-label="Medición en vivo">
+    <div class="live" id="liveBox"></div>
+    <div class="medrow">
+      <div class="seg" id="walkSeg" role="group" aria-label="Forma de medir"><button type="button" data-walk="0">Punto</button><button type="button" data-walk="1">Caminata</button></div>
+      <button type="button" class="btn acc" id="mEnd" hidden>Cortar tramo</button>
+      <button type="button" class="btn" id="mLink">Vincular equipos</button>
+      <button type="button" class="btn" id="mCal">Calibrar modelo</button>
+    </div>
+  </div>
+  <section class="block" aria-label="Lectura de la planta">
+    <button type="button" class="cells" id="sumBtn" aria-label="Abrir diagnóstico">
+      <span class="cell"><span class="k">Buena −67</span><span class="v" id="vGood">0 %</span></span>
+      <span class="cell"><span class="k">Usable −75</span><span class="v" id="vUse">0 %</span></span>
+      <span class="cell"><span class="k">Enlaces ›</span><span class="v s" id="vMesh"></span></span>
+    </button>
+    <button type="button" class="primary" id="optBtn">Optimizar</button>
+  </section>
+  <nav class="tools" id="tools" aria-label="Herramientas">
+    <button type="button" data-tool="move"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>Mover</button>
+    <button type="button" data-tool="wall"><svg viewBox="0 0 24 24"><path d="M6.5 17.5l11-11"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/></svg>Pared</button>
+    <button type="button" data-tool="room"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12"/><path d="M4 6l2-2M20 6l-2-2"/></svg>Ambiente</button>
+    <button type="button" data-tool="dev"><svg viewBox="0 0 24 24"><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 17h.01M12 14V9M8.5 6.5a5 5 0 0 1 7 0"/></svg>Equipo</button>
+    <button type="button" data-tool="point"><svg viewBox="0 0 24 24"><path d="M12 21s-6-5.6-6-10.2a6 6 0 1 1 12 0C18 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2"/></svg>Punto</button>
+    <button type="button" data-tool="measure"><svg viewBox="0 0 24 24"><path d="M4 20v-3M9 20v-7M14 20V9M19 20V4"/></svg>Medir</button>
+  </nav>
+</div>
+<div class="scrim" id="scrim"></div>
+<aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="sheet-head"><h2 id="sheetTitle"></h2><button type="button" class="ghost" id="sheetClose">Cerrar</button></div>
+  <div class="sheet-body" id="sheetBody"></div>
+</aside>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(()=>{'use strict';
+/* ───────── Constantes del modelo ───────── */
+const KEY='plano-wifi-mesh-v1';
+// Atenuación por pared en dB [2.4 GHz, 5 GHz]; w = grosor de trazo en el plano
+const MAT={
+  durlock:{n:'Durlock / yeso',a:[3,4],w:1.6},
+  madera:{n:'Madera / puerta',a:[4,6],w:1.6},
+  vidrio:{n:'Vidrio',a:[2,4],w:1.2},
+  hueco:{n:'Ladrillo hueco',a:[6,10],w:3},
+  macizo:{n:'Ladrillo macizo',a:[10,15],w:4.5},
+  horm:{n:'Hormigón',a:[15,22],w:6},
+  metal:{n:'Metal / espejo',a:[20,26],w:3}
+};
+const SLAB={horm:{n:'Losa de hormigón',a:[16,22]},vigueta:{n:'Losa de viguetas y ladrillo',a:[13,18]},madera:{n:'Entrepiso de madera',a:[5,8]}};
+const TYPES={
+  router:{n:'Router principal',s:'R',d:'El equipo que recibe internet. Es el origen de la red.'},
+  mesh:{n:'Nodo mesh',s:'N',d:'Satélite de un kit mesh. Se enlaza por WiFi o por cable.'},
+  rep:{n:'Repetidor / extensor',s:'E',d:'Repite la señal de otro equipo. Pierde más velocidad que un nodo mesh.'},
+  ap:{n:'Access point',s:'A',d:'Punto de acceso conectado por cable Ethernet.'}
+};
+const LINKS={wifi5:'WiFi 5 GHz',wifi24:'WiFi 2.4 GHz',cable:'Cable Ethernet'};
+const PW={baja:17,normal:20,alta:23};            // dBm emitidos
+const PL0=[40,46.8], NEXP=2.2, RXPHONE=-5;        // pérdida a 1 m, exponente, antena de celular
+const FLOORN=['Planta baja','1° piso','2° piso'], FLOORS=['PB','1°','2°'];
+const DCOL=['#ffd166','#5cc8ff','#ff7eb6','#8ce99a','#c9a0ff','#ffa86b','#7ff0e0','#e6e6a8'];
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, c01=v=>v<0?0:v>1?1:v;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=v=>(Math.round(v)+'').replace('-','−');
+const m1=v=>(Math.round(v*10)/10).toString().replace('.',',');
+
+/* ───────── Estado ───────── */
+let S=null, wallsByFloor=[[],[],[]], modelVer=0;
+function blank(){return{v:1,W:10,D:8,floors:1,H:2.8,slab:'horm',band:'5',mode:'signal',floor:0,solo:null,walls:[],devs:[],pts:[],bg:[null,null,null],cal:[0,0],wk:[1,1],samples:[],bsBand:{},walkMode:false,seq:1,example:false};}
+function example(){
+  const s=blank(); s.floors=2; s.example=true; s.slab='vigueta';
+  const W=(f,x1,y1,x2,y2,m)=>s.walls.push({id:s.seq++,f,x1,y1,x2,y2,m});
+  // Planta baja
+  W(0,0,0,10,0,'macizo');W(0,10,0,10,8,'macizo');W(0,0,8,10,8,'macizo');W(0,0,0,0,8,'macizo');
+  W(0,3.5,0,3.5,4.5,'hueco');W(0,0,4.5,6,4.5,'hueco');W(0,4,4.5,4,8,'hueco');W(0,6,5.5,6,8,'hueco');W(0,4,5.5,6,5.5,'hueco');
+  // Planta alta
+  W(1,0,0,10,0,'macizo');W(1,10,0,10,8,'macizo');W(1,0,8,10,8,'macizo');W(1,0,0,0,8,'macizo');
+  W(1,4.5,0,4.5,4,'hueco');W(1,5.75,0,5.75,4,'hueco');W(1,0,4,4.5,4,'hueco');W(1,5.75,4,10,4,'hueco');W(1,4,4,4,8,'hueco');W(1,7,5.5,7,8,'hueco');
+  s.devs.push({id:s.seq++,f:0,x:9.2,y:0.9,type:'router',name:'Router',link:'cable',pw:'normal',c:0,bs:[]});
+  s.devs.push({id:s.seq++,f:0,x:0.9,y:7.1,type:'mesh',name:'Nodo 1',link:'wifi5',pw:'normal',c:1,bs:[]});
+  s.devs.push({id:s.seq++,f:1,x:1.1,y:6.9,type:'mesh',name:'Nodo 2',link:'wifi5',pw:'normal',c:2,bs:[]});
+  s.pts.push({id:s.seq++,f:0,x:0.7,y:0.7,name:'Cámara garage',meas:null,mb:'24'});
+  s.pts.push({id:s.seq++,f:1,x:8.6,y:6.8,name:'TV dormitorio',meas:null,mb:'5'});
+  return s;
+}
+function normalize(o){
+  if(!o||typeof o!=='object'||!Array.isArray(o.walls)||!Array.isArray(o.devs))return null;
+  const s=Object.assign(blank(),o);
+  s.W=clamp(+s.W||10,3,40); s.D=clamp(+s.D||8,3,40); s.floors=clamp(Math.round(+s.floors||1),1,3); s.H=clamp(+s.H||2.8,2.2,4.5);
+  if(!SLAB[s.slab])s.slab='horm'; if(s.band!=='24')s.band='5'; if(!['signal','quality','zones','meas'].includes(s.mode))s.mode='signal';
+  s.floor=clamp(Math.round(+s.floor||0),0,s.floors-1);
+  if(!Array.isArray(s.pts))s.pts=[]; if(!Array.isArray(s.bg)||s.bg.length!==3)s.bg=[null,null,null];
+  if(!Array.isArray(s.cal)||s.cal.length!==2)s.cal=[0,0]; s.cal=s.cal.map(v=>clamp(+v||0,-25,25));
+  if(!Array.isArray(s.wk)||s.wk.length!==2)s.wk=[1,1]; s.wk=s.wk.map(v=>clamp(+v||1,0.4,2.2));
+  if(!s.bsBand||typeof s.bsBand!=='object'||Array.isArray(s.bsBand))s.bsBand={};
+  s.samples=Array.isArray(s.samples)?s.samples.filter(q=>q&&Number.isFinite(q.x)&&Number.isFinite(q.y)&&q.f<s.floors&&q.r&&typeof q.r==='object'):[];
+  s.walls=s.walls.filter(w=>w&&MAT[w.m]&&[w.x1,w.y1,w.x2,w.y2].every(Number.isFinite)&&w.f<s.floors);
+  s.devs=s.devs.filter(d=>d&&TYPES[d.type]&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&d.f<s.floors).map(d=>Object.assign({name:TYPES[d.type].n,link:'wifi5',pw:'normal',c:0},d));
+  s.devs.forEach(d=>{if(!LINKS[d.link])d.link='wifi5';if(!PW[d.pw])d.pw='normal';d.bs=Array.isArray(d.bs)?d.bs.filter(b=>typeof b==='string'):[];});
+  s.pts=s.pts.filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.f<s.floors);
+  let mx=0;[...s.walls,...s.devs,...s.pts].forEach(e=>{if(!(e.id>0))e.id=++mx+100000;mx=Math.max(mx,e.id);}); s.seq=Math.max(+s.seq||1,mx+1);
+  if(!s.devs.some(d=>d.id===s.solo))s.solo=null;
+  return s;
+}
+const bIdx=()=>S.band==='24'?0:1;
+const devById=id=>S.devs.find(d=>d.id===id);
+function labelOf(d){if(d.type==='router')return'R';let k=0;for(const e of S.devs){if(e.type===d.type)k++;if(e===d)break;}return TYPES[d.type].s+k;}
+function rebuildWalls(){wallsByFloor=[[],[],[]];for(const w of S.walls){const m=MAT[w.m];wallsByFloor[w.f].push([w.x1,w.y1,w.x2,w.y2,m.a[0],m.a[1]]);}modelVer++;}
+
+/* ───────── Modelo de propagación (multi-pared, multi-planta) ───────── */
+function wallLoss(px,py,qx,qy,f,bi,t0,t1){
+  const ws=wallsByFloor[f];let L=0;const rx=qx-px,ry=qy-py;
+  for(let i=0;i<ws.length;i++){const w=ws[i],sx=w[2]-w[0],sy=w[3]-w[1],den=rx*sy-ry*sx;
+    if(den>-1e-9&&den<1e-9)continue;
+    const ax=w[0]-px,ay=w[1]-py,t=(ax*sy-ay*sx)/den; if(t<=t0||t>=t1)continue;
+    const u=(ax*ry-ay*rx)/den; if(u<0||u>1)continue; L+=w[4+bi];}
+  return L;
+}
+function obstacles(d,x,y,f,bi){return obstaclesRaw(d,x,y,f,bi)*S.wk[bi];}
+function freeRssi(d,x,y,f,bi){return PW[d.pw]-PL0[bi]-10*NEXP*Math.log10(dist3(d,x,y,f))+RXPHONE;}
+function obstaclesRaw(d,x,y,f,bi){
+  if(f===d.f)return wallLoss(d.x,d.y,x,y,f,bi,0,1);
+  const H=S.H;let L=Math.abs(f-d.f)*SLAB[S.slab].a[bi];
+  const zd=d.f*H+1,zr=f*H+1,lo=Math.min(d.f,f),hi=Math.max(d.f,f);
+  for(let k=lo;k<=hi;k++){let ta=(k*H-zd)/(zr-zd),tb=((k+1)*H-zd)/(zr-zd);if(ta>tb){const q=ta;ta=tb;tb=q;}if(ta<0)ta=0;if(tb>1)tb=1;if(tb>ta)L+=wallLoss(d.x,d.y,x,y,k,bi,ta,tb);}
+  return L;
+}
+function dist3(d,x,y,f){const dz=(f-d.f)*S.H,dx=x-d.x,dy=y-d.y;return Math.max(0.5,Math.sqrt(dx*dx+dy*dy+dz*dz));}
+function rssiAt(d,x,y,f,bi,rxg){return PW[d.pw]-PL0[bi]-10*NEXP*Math.log10(dist3(d,x,y,f))-obstacles(d,x,y,f,bi)+rxg+S.cal[bi];}
+function gridSpec(maxCells,minC){const c=Math.max(minC,Math.sqrt(S.W*S.D/maxCells));const cols=Math.max(2,Math.ceil(S.W/c)),rows=Math.max(2,Math.ceil(S.D/c));return{cols,rows,cw:S.W/cols,ch:S.D/rows};}
+function devField(d,f,bi,sp){const a=new Float32Array(sp.cols*sp.rows);let i=0;for(let r=0;r<sp.rows;r++){const y=(r+.5)*sp.ch;for(let c=0;c<sp.cols;c++)a[i++]=rssiAt(d,(c+.5)*sp.cw,y,f,bi,RXPHONE);}return a;}
+
+/* Topología: cada equipo inalámbrico se cuelga del que le da el mejor camino hasta el router.
+   Q (0–1) = calidad del camino: enlace × calidad del padre × pérdida por salto. */
+function computeMesh(devs){
+  const info=new Map(),pend=[];
+  for(const d of devs){if(d.type==='router'||d.link==='cable')info.set(d.id,{Q:1,parent:null,b:null,hops:0});else pend.push(d);}
+  while(pend.length){let best=null;
+    for(const n of pend){const bi=n.link==='wifi24'?0:1;
+      for(const c of devs){const ci=info.get(c.id);if(!ci)continue;
+        const b=linkRssi(c,n,bi),Q=c01((b+78)/18)*ci.Q*(n.type==='rep'?0.6:0.85),sc=Q*1000+b;
+        if(!best||sc>best.sc)best={n,c,b,Q,sc,hops:ci.hops+1};}}
+    if(!best){for(const n of pend)info.set(n.id,{Q:0,parent:null,b:null,hops:0,orphan:true});break;}
+    info.set(best.n.id,{Q:best.Q,parent:best.c.id,b:best.b,hops:best.hops});pend.splice(pend.indexOf(best.n),1);}
+  return info;
+}
+function linkRssi(c,n,bi){const o=0.25;return(2*rssiAt(c,n.x,n.y,n.f,bi,0)+rssiAt(c,n.x+o,n.y,n.f,bi,0)+rssiAt(c,n.x-o,n.y,n.f,bi,0)+rssiAt(c,n.x,n.y+o,n.f,bi,0)+rssiAt(c,n.x,n.y-o,n.f,bi,0))/6;}
+function linkState(m){if(m.orphan)return'sin';if(m.parent==null)return'cable';if(m.Q<=0)return'sin';const b=m.b;return b>-45?'cerca':b>=-65?'ok':b>=-72?'justo':'debil';}
+const sevOf={cable:'ok',ok:'ok',cerca:'warn',justo:'warn',debil:'bad',sin:'bad'};
+function sigLabel(r){return r>=-50?'Excelente':r>=-60?'Muy buena':r>=-67?'Buena':r>=-75?'Regular':r>=-82?'Mala':'Sin señal';}
+function sigSev(r){return r>=-67?'ok':r>=-75?'warn':'bad';}
+function bestAt(x,y,f,bi,mesh){let best=-200,who=null,q=0;for(const d of S.devs){const r=rssiAt(d,x,y,f,bi,RXPHONE);if(r>best){best=r;who=d;}const Q=mesh.get(d.id).Q;if(Q>0){const u=c01((r+82)/20)*Q;if(u>q)q=u;}}return{r:best,who,q};}
+
+/* ───────── Mapa de calor ───────── */
+const STOPS=[[-95,30,18,48,150],[-86,84,22,62,205],[-79,186,36,60,222],[-73,236,96,42,226],[-67,246,178,44,226],[-60,188,214,62,226],[-52,62,192,112,226],[-42,26,170,160,226],[-30,26,170,160,226]];
+const LUT=new Uint8ClampedArray(261*4);
+for(let i=0;i<=260;i++){const v=-95+i/4;let k=0;while(k<STOPS.length-2&&v>STOPS[k+1][0])k++;const a=STOPS[k],b=STOPS[k+1],t=c01((v-a[0])/(b[0]-a[0]));for(let j=0;j<4;j++)LUT[i*4+j]=a[j+1]+(b[j+1]-a[j+1])*t;}
+const hexRgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const colOf=d=>DCOL[d.c%DCOL.length];
+const heatCv=document.createElement('canvas'),hx=heatCv.getContext('2d');
+const fieldCache=new Map();
+let mesh=new Map(),stats={good:0,use:0},heatDirty=true;
+function fieldOf(d,f,bi,sp){const k=[d.x,d.y,d.f,d.pw,f,bi,modelVer,sp.cols,sp.rows].join();const c=fieldCache.get(d.id);if(c&&c.k===k)return c.a;const a=devField(d,f,bi,sp);fieldCache.set(d.id,{k,a});return a;}
+const bandOfFreq=f=>f<3000?0:1;
+function sampleVal(s,bi,set){let v=null;for(const b in s.r){if(S.bsBand[b]!==bi||(set&&!set.has(b)))continue;const l=s.r[b];if(v==null||l>v)v=l;}return v;}
+let measInfo={m:0,cov:0};
+function buildMeasured(){
+  const bi=bIdx(),f=S.floor,sp=gridSpec(5000,0.2),n=sp.cols*sp.rows;
+  if(heatCv.width!==sp.cols||heatCv.height!==sp.rows){heatCv.width=sp.cols;heatCv.height=sp.rows;}
+  const img=hx.createImageData(sp.cols,sp.rows),px=img.data;mesh=computeMesh(S.devs);
+  const solo=S.solo!=null?devById(S.solo):null,set=solo?new Set(solo.bs):null,P=[];
+  for(const q of S.samples){if(q.f!==f)continue;const v=sampleVal(q,bi,set);if(v!=null)P.push(q.x,q.y,v);}
+  const m=P.length/3;let good=0,use=0,cov=0,i=0;
+  for(let r=0;r<sp.rows;r++){const y=(r+.5)*sp.ch;for(let c=0;c<sp.cols;c++,i++){const x=(c+.5)*sp.cw;let sw=0,sv=0,dmin=1e9;
+    for(let k=0;k<P.length;k+=3){const dx=P[k]-x,dy=P[k+1]-y,d2=dx*dx+dy*dy;if(d2<dmin)dmin=d2;if(d2>16)continue;const w=1/(d2*Math.sqrt(d2)+0.02);sw+=w;sv+=w*P[k+2];}
+    const o=i*4;if(dmin>6.25||sw===0){px[o+3]=0;continue;}
+    const v=sv/sw;cov++;if(v>=-67)good++;if(v>=-75)use++;let j=Math.round((v+95)*4);j=(j<0?0:j>260?260:j)*4;px[o]=LUT[j];px[o+1]=LUT[j+1];px[o+2]=LUT[j+2];px[o+3]=LUT[j+3];}}
+  hx.putImageData(img,0,0);stats={good:cov?good/cov:0,use:cov?use/cov:0};measInfo={m,cov:cov/n};heatDirty=false;
+}
+function buildHeat(){
+  if(S.mode==='meas'){buildMeasured();return;}
+  const bi=bIdx(),f=S.floor,sp=gridSpec(5000,0.2),n=sp.cols*sp.rows;
+  if(heatCv.width!==sp.cols||heatCv.height!==sp.rows){heatCv.width=sp.cols;heatCv.height=sp.rows;}
+  const img=hx.createImageData(sp.cols,sp.rows),px=img.data;
+  mesh=computeMesh(S.devs);
+  const fs=S.devs.map(d=>fieldOf(d,f,bi,sp)),Qs=S.devs.map(d=>mesh.get(d.id).Q),cols=S.devs.map(d=>hexRgb(colOf(d)));
+  const solo=S.mode==='signal'&&S.solo!=null?S.devs.findIndex(d=>d.id===S.solo):-1;
+  let good=0,use=0;
+  for(let i=0;i<n;i++){let best=-200,who=-1,q=0;
+    for(let k=0;k<fs.length;k++){const r=fs[k][i];if(r>best){best=r;who=k;}if(Qs[k]>0){let u=(r+82)/20;u=(u>1?1:u<0?0:u)*Qs[k];if(u>q)q=u;}}
+    if(best>=-67)good++;if(best>=-75)use++;
+    const o=i*4;if(who<0){px[o+3]=0;continue;}
+    if(S.mode==='zones'){const c=cols[who];let a=(best+88)/16;a=a>1?1:a<0.12?0.12:a;px[o]=c[0];px[o+1]=c[1];px[o+2]=c[2];px[o+3]=a*215;}
+    else{const v=S.mode==='quality'?-85+q*35:(solo>=0?fs[solo][i]:best);let j=Math.round((v+95)*4);j=(j<0?0:j>260?260:j)*4;px[o]=LUT[j];px[o+1]=LUT[j+1];px[o+2]=LUT[j+2];px[o+3]=LUT[j+3];}
+  }
+  hx.putImageData(img,0,0);stats={good:good/n,use:use/n};heatDirty=false;
+}
+function coverageAll(bi){const sp=gridSpec(500,0.4),out=[];for(let f=0;f<S.floors;f++){const fs=S.devs.map(d=>devField(d,f,bi,sp)),n=sp.cols*sp.rows;let g=0;for(let i=0;i<n;i++){let b=-200;for(const a of fs)if(a[i]>b)b=a[i];if(b>=-67)g++;}out.push(g/n);}return out;}
+
+/* ───────── Vista y dibujo ───────── */
+const cv=$('cv'),cx=cv.getContext('2d'),stage=$('stage');
+const V={z:1,px:0,py:0,s:1,ox:0,oy:0,cw:300,ch:300};
+let tool='move',mat='hueco',sel=null,probe=null,act=null,pinch=null,needRender=false;
+const bgImg=[null,null,null];
+const X=x=>V.ox+x*V.s,Y=y=>V.oy+y*V.s,WX=sx=>(sx-V.ox)/V.s,WY=sy=>(sy-V.oy)/V.s;
+const PT=58,PS=22;let PB=56;
+const baseOx=()=>(V.cw-S.W*V.s)/2,baseOy=()=>PT+(V.ch-PT-PB-S.D*V.s)/2;
+function layout(){PB=tool==='measure'?30:56;const s0=Math.max(4,Math.min((V.cw-2*PS)/S.W,(V.ch-PT-PB)/S.D));V.s=s0*V.z;const lx=S.W*V.s*0.5+V.cw*0.25,ly=S.D*V.s*0.5+V.ch*0.25;V.px=clamp(V.px,-lx,lx);V.py=clamp(V.py,-ly,ly);V.ox=baseOx()+V.px;V.oy=baseOy()+V.py;}
+function resize(){const r=stage.getBoundingClientRect(),dpr=window.devicePixelRatio||1;V.cw=Math.max(50,r.width);V.ch=Math.max(50,r.height);cv.width=Math.round(V.cw*dpr);cv.height=Math.round(V.ch*dpr);requestRender();}
+function requestRender(){if(needRender)return;needRender=true;requestAnimationFrame(()=>{needRender=false;if(heatDirty){buildHeat();updateSummary();}render();updateInfo();});}
+function pill(t,x,y,col,bgc){cx.font='500 10.5px "IBM Plex Mono",monospace';const w=cx.measureText(t).width+8;x=clamp(x,w/2+3,V.cw-w/2-3);cx.fillStyle=bgc||'rgba(12,21,38,.9)';cx.beginPath();cx.roundRect(x-w/2,y-8,w,16,3);cx.fill();cx.fillStyle=col||'#e9f1ff';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(t,x,y+0.5);}
+function marker(d,ghost){
+  const x=X(d.x),y=Y(d.y),r=ghost?10:14,col=colOf(d);cx.save();if(ghost)cx.globalAlpha=.55;
+  if(!ghost&&sel&&sel.k==='dev'&&sel.id===d.id){cx.strokeStyle='#ffffff';cx.lineWidth=2;cx.beginPath();cx.arc(x,y,r+6,0,6.2832);cx.stroke();}
+  cx.fillStyle='#0b1424';cx.strokeStyle=col;cx.lineWidth=ghost?1.5:2.6;if(ghost)cx.setLineDash([3,3]);
+  cx.beginPath();if(d.type==='router')cx.roundRect(x-r,y-r,2*r,2*r,4);else if(d.type==='rep'){cx.moveTo(x,y-r-2);cx.lineTo(x+r+1,y+r-2);cx.lineTo(x-r-1,y+r-2);cx.closePath();}else if(d.type==='ap'){cx.moveTo(x,y-r-1);cx.lineTo(x+r+1,y);cx.lineTo(x,y+r+1);cx.lineTo(x-r-1,y);cx.closePath();}else cx.arc(x,y,r,0,6.2832);
+  cx.fill();cx.stroke();cx.setLineDash([]);
+  cx.fillStyle=col;cx.font=`600 ${ghost?10:12.5}px "Barlow Condensed",sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(labelOf(d),x,y+(d.type==='rep'?2:0.5));
+  if(ghost){cx.font='500 9.5px "IBM Plex Mono",monospace';cx.fillStyle='#93a6c8';cx.fillText(FLOORS[d.f],x,y+r+9);}
+  else{const m=mesh.get(d.id);if(m&&d.type!=='router'){const sv=sevOf[linkState(m)];cx.fillStyle=sv==='ok'?'#3fcf8e':sv==='warn'?'#f5b83d':'#ff5d6c';cx.strokeStyle='#0b1424';cx.lineWidth=1.5;cx.beginPath();cx.arc(x+r-1,y-r+1,4.5,0,6.2832);cx.fill();cx.stroke();}}
+  cx.restore();
+}
+function render(){
+  const dpr=window.devicePixelRatio||1;cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,V.cw,V.ch);layout();
+  const f=S.floor,x0=X(0),y0=Y(0),w=S.W*V.s,h=S.D*V.s,bi=bIdx();
+  cx.fillStyle='#0f1b31';cx.fillRect(x0,y0,w,h);
+  if(bgImg[f]){cx.globalAlpha=.6;cx.drawImage(bgImg[f],x0,y0,w,h);cx.globalAlpha=1;}
+  if(S.devs.length||S.mode==='meas'){cx.globalAlpha=bgImg[f]?.62:.9;cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';cx.drawImage(heatCv,x0,y0,w,h);cx.globalAlpha=1;}
+  // grilla métrica
+  cx.lineWidth=1;for(let i=0;i<=Math.floor(S.W);i++){cx.strokeStyle=i%5?'rgba(233,241,255,.07)':'rgba(233,241,255,.16)';cx.beginPath();cx.moveTo(Math.round(X(i))+.5,y0);cx.lineTo(Math.round(X(i))+.5,y0+h);cx.stroke();}
+  for(let j=0;j<=Math.floor(S.D);j++){cx.strokeStyle=j%5?'rgba(233,241,255,.07)':'rgba(233,241,255,.16)';cx.beginPath();cx.moveTo(x0,Math.round(Y(j))+.5);cx.lineTo(x0+w,Math.round(Y(j))+.5);cx.stroke();}
+  cx.strokeStyle='rgba(127,212,255,.55)';cx.setLineDash([6,4]);cx.strokeRect(x0+.5,y0+.5,w,h);cx.setLineDash([]);
+  cx.fillStyle='#93a6c8';cx.font='500 10.5px "IBM Plex Mono",monospace';cx.textAlign='center';cx.textBaseline='bottom';cx.fillText(m1(S.W)+' m',x0+w/2,y0-5);
+  cx.save();cx.translate(x0-6,y0+h/2);cx.rotate(-Math.PI/2);cx.fillText(m1(S.D)+' m',0,0);cx.restore();
+  // paredes
+  const ws=clamp(V.s/34,.75,1.7);cx.lineCap='square';
+  for(const wl of S.walls){if(wl.f!==f)continue;const m=MAT[wl.m],on=sel&&sel.k==='wall'&&sel.id===wl.id;
+    cx.strokeStyle=on?'#7fd4ff':wl.m==='vidrio'?'#a8e4ff':wl.m==='madera'?'#e8c79a':wl.m==='metal'?'#c9d2e6':'#f2f6ff';cx.lineWidth=m.w*ws+(on?2:0);
+    cx.setLineDash(wl.m==='vidrio'?[5,4]:wl.m==='madera'||wl.m==='durlock'?[9,3]:[]);cx.beginPath();cx.moveTo(X(wl.x1),Y(wl.y1));cx.lineTo(X(wl.x2),Y(wl.y2));cx.stroke();}
+  cx.setLineDash([]);cx.lineCap='butt';
+  // enlaces
+  for(const d of S.devs){const m=mesh.get(d.id);if(!m||m.parent==null)continue;const p=devById(m.parent);if(!p||(d.f!==f&&p.f!==f))continue;
+    const st=linkState(m),sv=sevOf[st],col=sv==='ok'?'#3fcf8e':sv==='warn'?'#f5b83d':'#ff5d6c';
+    cx.strokeStyle='rgba(11,20,36,.9)';cx.lineWidth=5;cx.beginPath();cx.moveTo(X(p.x),Y(p.y));cx.lineTo(X(d.x),Y(d.y));cx.stroke();
+    cx.strokeStyle=col;cx.lineWidth=2.2;cx.setLineDash(st==='sin'?[2,5]:[]);cx.beginPath();cx.moveTo(X(p.x),Y(p.y));cx.lineTo(X(d.x),Y(d.y));cx.stroke();cx.setLineDash([]);
+    const lx=(X(p.x)+X(d.x))/2,ly=(Y(p.y)+Y(d.y))/2,short=Math.hypot(X(p.x)-X(d.x),Y(p.y)-Y(d.y))<46;pill(fmt(m.b)+' dBm',lx,short?ly-30:ly,col);}
+  // equipos de otras plantas (referencia), puntos, equipos
+  for(const d of S.devs)if(d.f!==f)marker(d,true);
+  for(const p of S.pts){if(p.f!==f)continue;const r=bestAt(p.x,p.y,f,bi,mesh).r,sv=S.devs.length?sigSev(r):'',x=X(p.x),y=Y(p.y);
+    cx.fillStyle=sv==='ok'?'#3fcf8e':sv==='warn'?'#f5b83d':sv==='bad'?'#ff5d6c':'#93a6c8';cx.strokeStyle=sel&&sel.k==='pt'&&sel.id===p.id?'#ffffff':'#0b1424';cx.lineWidth=2;
+    cx.beginPath();cx.moveTo(x,y-7);cx.lineTo(x+7,y);cx.lineTo(x,y+7);cx.lineTo(x-7,y);cx.closePath();cx.fill();cx.stroke();
+    pill((p.name||'Punto')+(S.devs.length?' '+fmt(r):''),x,y+17);}
+  for(const d of S.devs)if(d.f===f)marker(d,false);
+  // mediciones reales
+  if(S.mode==='meas'||tool==='measure'){cx.lineWidth=1.2;for(const q of S.samples){if(q.f!==f)continue;cx.beginPath();cx.arc(X(q.x),Y(q.y),3.2,0,6.2832);cx.fillStyle='#0b1424';cx.fill();cx.strokeStyle='#ffffff';cx.stroke();}
+    if(walk&&walk.f===f){cx.strokeStyle='#7fd4ff';cx.lineWidth=2.5;cx.beginPath();cx.arc(X(walk.x),Y(walk.y),10,0,6.2832);cx.stroke();pill('Inicio del tramo',X(walk.x),Y(walk.y)-22,'#06223a','#7fd4ff');}
+    if(pending&&pending.f===f){cx.strokeStyle='#ffffff';cx.lineWidth=3;cx.beginPath();cx.arc(X(pending.x),Y(pending.y),13,0,6.2832);cx.stroke();pill('Midiendo, quedate quieto',X(pending.x),Y(pending.y)-26,'#06223a','#ffffff');}}
+  // sonda
+  if(probe&&probe.f===f){const x=X(probe.x),y=Y(probe.y);cx.strokeStyle='#ffffff';cx.lineWidth=1.5;cx.beginPath();cx.arc(x,y,7,0,6.2832);cx.moveTo(x-12,y);cx.lineTo(x-3,y);cx.moveTo(x+3,y);cx.lineTo(x+12,y);cx.moveTo(x,y-12);cx.lineTo(x,y-3);cx.moveTo(x,y+3);cx.lineTo(x,y+12);cx.stroke();}
+  // trazo en curso
+  if(act&&(act.k==='wall'||act.k==='room')&&act.b){cx.strokeStyle='#7fd4ff';cx.lineWidth=2.5;cx.setLineDash([6,4]);const a=act.a,b=act.b;
+    cx.beginPath();if(act.k==='wall'){cx.moveTo(X(a.x),Y(a.y));cx.lineTo(X(b.x),Y(b.y));}else cx.rect(X(Math.min(a.x,b.x)),Y(Math.min(a.y,b.y)),Math.abs(b.x-a.x)*V.s,Math.abs(b.y-a.y)*V.s);cx.stroke();cx.setLineDash([]);
+    const t=act.k==='wall'?m1(Math.hypot(b.x-a.x,b.y-a.y))+' m':m1(Math.abs(b.x-a.x))+' × '+m1(Math.abs(b.y-a.y))+' m';pill(t,X(b.x),Y(b.y)-34,'#06223a','#7fd4ff');}
+  // escala gráfica
+  const L=[1,2,5,10].find(v=>v*V.s>=44)||10,bx=x0+w-L*V.s,by=y0+h+20;if(by<V.ch-4){cx.strokeStyle='#e9f1ff';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(bx,by-4);cx.lineTo(bx,by);cx.lineTo(bx+L*V.s,by);cx.lineTo(bx+L*V.s,by-4);cx.stroke();cx.fillStyle='#e9f1ff';cx.font='500 10px "IBM Plex Mono",monospace';cx.textAlign='center';cx.textBaseline='bottom';cx.fillText(L+' m',bx+L*V.s/2,by-3);}
+}
+
+/* ───────── Edición ───────── */
+const undo=[];
+function snapshot(){const{bg,...rest}=S;return JSON.stringify(rest);}
+function pushUndo(){undo.push(snapshot());if(undo.length>40)undo.shift();$('btnUndo').disabled=false;}
+function doUndo(){if(!undo.length)return;const bg=S.bg;S=normalize(JSON.parse(undo.pop()));S.bg=bg;sel=null;probe=null;$('btnUndo').disabled=!undo.length;rebuildWalls();closeSheet();refresh();}
+let saveT=0;
+function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){try{const{bg,...r}=S;localStorage.setItem(KEY,JSON.stringify({...r,bg:[null,null,null]}));}catch(e2){}}},400);}
+function touch(){heatDirty=true;save();requestRender();}
+function refresh(){buildTabs();buildChips();syncSegs();touch();}
+function addWall(f,x1,y1,x2,y2,m){
+  if(Math.hypot(x2-x1,y2-y1)<0.3)return 0;
+  const hz=Math.abs(y1-y2)<1e-6,vt=Math.abs(x1-x2)<1e-6;
+  if(!hz&&!vt){S.walls.push({id:S.seq++,f,x1,y1,x2,y2,m});return 1;}
+  const line=hz?y1:x1;let segs=[[hz?Math.min(x1,x2):Math.min(y1,y2),hz?Math.max(x1,x2):Math.max(y1,y2)]];
+  for(const w of S.walls){if(w.f!==f)continue;const same=hz?Math.abs(w.y1-w.y2)<1e-6:Math.abs(w.x1-w.x2)<1e-6;if(!same||Math.abs((hz?w.y1:w.x1)-line)>0.06)continue;
+    const wa=hz?Math.min(w.x1,w.x2):Math.min(w.y1,w.y2),wb=hz?Math.max(w.x1,w.x2):Math.max(w.y1,w.y2);
+    segs=segs.flatMap(([s,e])=>wb<=s||wa>=e?[[s,e]]:[[s,Math.min(e,wa)],[Math.max(s,wb),e]].filter(([p,q])=>q-p>0.1));}
+  for(const[s,e]of segs)S.walls.push(hz?{id:S.seq++,f,x1:s,y1:line,x2:e,y2:line,m}:{id:S.seq++,f,x1:line,y1:s,x2:line,y2:e,m});
+  return segs.length;
+}
+function snap(sx,sy){
+  let best=null,bd=14;for(const w of S.walls){if(w.f!==S.floor)continue;for(const[px,py]of[[w.x1,w.y1],[w.x2,w.y2]]){const d=Math.hypot(X(px)-sx,Y(py)-sy);if(d<bd){bd=d;best={x:px,y:py};}}}
+  if(best)return best;const g=0.25;return{x:clamp(Math.round(WX(sx)/g)*g,0,S.W),y:clamp(Math.round(WY(sy)/g)*g,0,S.D)};
+}
+function segDist(px,py,x1,y1,x2,y2){const dx=x2-x1,dy=y2-y1,l=dx*dx+dy*dy,t=l?c01(((px-x1)*dx+(py-y1)*dy)/l):0;return Math.hypot(px-x1-t*dx,py-y1-t*dy);}
+function hitTest(p){
+  let b=null,bd=26;for(const d of S.devs){if(d.f!==S.floor)continue;const k=Math.hypot(X(d.x)-p.x,Y(d.y)-p.y);if(k<bd){bd=k;b={k:'dev',id:d.id};}}if(b)return b;
+  bd=20;for(const q of S.pts){if(q.f!==S.floor)continue;const k=Math.hypot(X(q.x)-p.x,Y(q.y)-p.y);if(k<bd){bd=k;b={k:'pt',id:q.id};}}if(b)return b;
+  bd=13;for(const w of S.walls){if(w.f!==S.floor)continue;const k=segDist(p.x,p.y,X(w.x1),Y(w.y1),X(w.x2),Y(w.y2));if(k<bd){bd=k;b={k:'wall',id:w.id};}}return b;
+}
+const ptrs=new Map();
+const pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};};
+function cancelAct(){if(act&&act.drag&&act.o){act.o.x=act.sx;act.o.y=act.sy;if(act.pushed){undo.pop();$('btnUndo').disabled=!undo.length;}heatDirty=true;}act=null;}
+cv.addEventListener('pointerdown',e=>{
+  try{cv.setPointerCapture(e.pointerId);}catch(_){}
+  const p=pos(e);ptrs.set(e.pointerId,p);
+  if(ptrs.size===2){cancelAct();const[a,b]=[...ptrs.values()],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;pinch={d:Math.max(20,Math.hypot(a.x-b.x,a.y-b.y)),z:V.z,wx:WX(mx),wy:WY(my)};requestRender();return;}
+  if(ptrs.size>2)return;
+  if(tool==='wall'||tool==='room'){const a=snap(p.x,p.y);act={k:tool,a,b:null,p0:p};}
+  else if(tool==='point'||tool==='measure'){act={k:'tap',p0:p,m:tool==='measure'};}
+  else{const h=hitTest(p);act={k:'press',hit:h,p0:p,moved:false,px:V.px,py:V.py};if(h&&h.k!=='wall'){const o=h.k==='dev'?devById(h.id):S.pts.find(q=>q.id===h.id);act.o=o;act.sx=o.x;act.sy=o.y;act.dx=X(o.x)-p.x;act.dy=Y(o.y)-p.y;}}
+});
+cv.addEventListener('pointermove',e=>{
+  if(!ptrs.has(e.pointerId))return;const p=pos(e);ptrs.set(e.pointerId,p);
+  if(pinch&&ptrs.size>=2){const[a,b]=[...ptrs.values()],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;V.z=clamp(pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d,1,6);V.px=0;V.py=0;layout();V.px=mx-pinch.wx*V.s-baseOx();V.py=my-pinch.wy*V.s-baseOy();requestRender();return;}
+  if(!act)return;const far=Math.hypot(p.x-act.p0.x,p.y-act.p0.y)>7;
+  if(act.k==='wall'||act.k==='room'){if(!far&&!act.b)return;let b=snap(p.x,p.y);if(act.k==='wall'){const dx=Math.abs(b.x-act.a.x),dy=Math.abs(b.y-act.a.y);if(dx<dy*0.16)b={x:act.a.x,y:b.y};else if(dy<dx*0.16)b={x:b.x,y:act.a.y};}act.b=b;requestRender();}
+  else if(act.k==='tap'){if(far)act.moved=true;}
+  else if(act.k==='press'){
+    if(!act.moved&&far){act.moved=true;if(act.o){pushUndo();act.pushed=true;act.drag=true;sel={k:act.hit.k,id:act.hit.id};}else act.pan=true;}
+    if(act.drag){act.o.x=clamp(Math.round(WX(p.x+act.dx)*20)/20,0.1,S.W-0.1);act.o.y=clamp(Math.round(WY(p.y+act.dy)*20)/20,0.1,S.D-0.1);heatDirty=true;requestRender();}
+    else if(act.pan){V.px=act.px+p.x-act.p0.x;V.py=act.py+p.y-act.p0.y;requestRender();}
+  }
+});
+function endPtr(e){
+  if(!ptrs.has(e.pointerId))return;const p=ptrs.get(e.pointerId);ptrs.delete(e.pointerId);
+  if(pinch){if(ptrs.size<2)pinch=null;act=null;return;}
+  const a=act;act=null;if(!a||e.type==='pointercancel'){if(a){act=a;cancelAct();}requestRender();return;}
+  if(a.k==='wall'&&a.b){if(Math.hypot(a.b.x-a.a.x,a.b.y-a.a.y)>=0.3){pushUndo();addWall(S.floor,a.a.x,a.a.y,a.b.x,a.b.y,mat);S.example=false;rebuildWalls();}touch();}
+  else if(a.k==='room'&&a.b){const x1=Math.min(a.a.x,a.b.x),x2=Math.max(a.a.x,a.b.x),y1=Math.min(a.a.y,a.b.y),y2=Math.max(a.a.y,a.b.y);
+    if(x2-x1>=0.5&&y2-y1>=0.5){pushUndo();addWall(S.floor,x1,y1,x2,y1,mat);addWall(S.floor,x2,y1,x2,y2,mat);addWall(S.floor,x1,y2,x2,y2,mat);addWall(S.floor,x1,y1,x1,y2,mat);S.example=false;rebuildWalls();}touch();}
+  else if(a.k==='tap'&&a.m){if(!a.moved){const x=WX(p.x),y=WY(p.y);if(x>=0&&x<=S.W&&y>=0&&y<=S.D)measureTap(Math.round(x*100)/100,Math.round(y*100)/100);}}
+  else if(a.k==='tap'&&!a.moved){const x=WX(p.x),y=WY(p.y);if(x>=0&&x<=S.W&&y>=0&&y<=S.D){pushUndo();const n=S.pts.length+1,q={id:S.seq++,f:S.floor,x:Math.round(x*20)/20,y:Math.round(y*20)/20,name:'Punto '+n,meas:null,mb:S.band};S.pts.push(q);setTool('move');sel={k:'pt',id:q.id};touch();sheetPoint(q);}}
+  else if(a.k==='press'){
+    if(a.drag){touch();}
+    else if(!a.moved){const h=a.hit;if(!h){const x=WX(p.x),y=WY(p.y);sel=null;probe=x>=0&&x<=S.W&&y>=0&&y<=S.D?{x,y,f:S.floor}:null;requestRender();}
+      else{sel=h;requestRender();if(h.k==='dev')sheetDev(devById(h.id));else if(h.k==='pt')sheetPoint(S.pts.find(q=>q.id===h.id));else sheetWall(S.walls.find(w=>w.id===h.id));}}
+  }
+}
+cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
+cv.addEventListener('wheel',e=>{e.preventDefault();const p=pos(e),wx=WX(p.x),wy=WY(p.y);V.z=clamp(V.z*(e.deltaY<0?1.15:1/1.15),1,6);V.px=0;V.py=0;layout();V.px=p.x-wx*V.s-baseOx();V.py=p.y-wy*V.s-baseOy();requestRender();},{passive:false});
+
+/* ───────── Interfaz ───────── */
+function setTool(t){tool=t;for(const b of $('tools').children)b.setAttribute('aria-pressed',b.dataset.tool===t);$('matBar').classList.toggle('on',t==='wall'||t==='room');$('medBar').classList.toggle('on',t==='measure');if(t!=='move')probe=null;
+  if(t==='measure'){if(S.mode!=='meas'){S.mode='meas';syncSegs();heatDirty=true;}startPoll();}else{stopPoll();walk=null;}
+  updateInfo();requestRender();}
+function buildTabs(){$('floorTabs').innerHTML=Array.from({length:S.floors},(_,i)=>`<button type="button" data-floor="${i}" aria-pressed="${i===S.floor}" title="${FLOORN[i]}">${FLOORS[i]}</button>`).join('');}
+function buildChips(){
+  const all=`<button type="button" class="chip" data-solo="" aria-pressed="${S.solo==null}"><i style="background:linear-gradient(90deg,#ec602a,#f6b22c,#3ec070)"></i>Todos</button>`;
+  $('devChips').innerHTML=S.devs.length?all+S.devs.map(d=>`<button type="button" class="chip" data-solo="${d.id}" aria-pressed="${S.solo===d.id}"><i style="background:${colOf(d)}"></i>${esc(d.name)}<small>${FLOORS[d.f]}</small></button>`).join(''):'<span class="chip">Todavía no hay equipos. Tocá Equipo para sumar el router.</span>';
+}
+function buildMats(){$('matBar').innerHTML=Object.entries(MAT).map(([k,m])=>`<button type="button" class="chip" data-mat="${k}" aria-pressed="${k===mat}">${m.n}<small>−${m.a[bIdx()]} dB</small></button>`).join('');}
+function syncSegs(){for(const b of $('bandSeg').children)b.setAttribute('aria-pressed',b.dataset.band===S.band);for(const b of $('modeSeg').children)b.setAttribute('aria-pressed',b.dataset.mode===S.mode);buildMats();
+  const q=S.mode==='quality';$('legend').style.display=S.mode==='zones'?'none':'';for(const b of $('walkSeg').children)b.setAttribute('aria-pressed',(b.dataset.walk==='1')===!!S.walkMode);
+  $('legend').innerHTML=`<b>${q?'Calidad estimada':(S.mode==='meas'?'Medido en dBm · ':'Señal en dBm · ')+(S.band==='24'?'2.4':'5')+' GHz'}</b><div class="bar"></div><div class="tk">${q?'<span style="left:12%">0 %</span><span style="left:46%">50</span><span style="left:82%">100 %</span>':'<span style="left:20%">−80</span><span style="left:46%">−67</span><span style="left:80%">−50</span>'}</div>`;}
+function updateSummary(){
+  const has=S.mode==='meas'?measInfo.cov>0:S.devs.length>0;$('vGood').textContent=has?Math.round(stats.good*100)+' %':'–';$('vUse').textContent=has?Math.round(stats.use*100)+' %':'–';
+  let bad=0,warn=0,n=0;for(const d of S.devs){if(d.type==='router')continue;n++;const sv=sevOf[linkState(mesh.get(d.id))];if(sv==='bad')bad++;else if(sv==='warn')warn++;}
+  const el=$('vMesh');
+  if(!S.devs.some(d=>d.type==='router'))el.innerHTML='<i class="dot bad"></i>Falta el router';
+  else if(!n)el.innerHTML='<i class="dot"></i>Solo el router';
+  else if(bad)el.innerHTML=`<i class="dot bad"></i>${bad} ${bad>1?'débiles':'débil'}`;
+  else if(warn)el.innerHTML=`<i class="dot warn"></i>${warn} ${warn>1?'justos':'justo'}`;
+  else el.innerHTML=`<i class="dot ok"></i>${n} bien`;
+}
+function updateInfo(){
+  const el=$('info');let h='';
+  if(tool==='wall')h='<div>Arrastrá el dedo para trazar la pared. Elegí el material arriba de la barra.</div>';
+  else if(tool==='room')h='<div>Arrastrá en diagonal para dibujar un ambiente completo.</div>';
+  else if(tool==='point')h='<div>Tocá donde va una cámara, TV o donde quieras medir.</div>';
+  else if(tool==='measure')h='';
+  else if(S.mode==='meas'&&!measInfo.m)h='<div>Sin mediciones'+(S.solo!=null?' de este equipo':'')+' en esta planta y banda. Tocá Medir y después el plano donde estás parado.</div>';
+  else if(probe&&probe.f===S.floor&&S.devs.length){const b=bestAt(probe.x,probe.y,S.floor,bIdx(),mesh);h=`<div><i class="dot ${sigSev(b.r)}"></i><span class="num">${fmt(b.r)} dBm</span><span>${sigLabel(b.r)} · atiende ${esc(b.who.name)} · calidad ${Math.round(b.q*100)} %</span></div>`;}
+  else if(S.example)h='<div>Vivienda de ejemplo: arrastrá un equipo. <button type="button" id="exGo">Cargar la mía</button></div>';
+  if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;}
+}
+let toastT=0;function toast(t,ms){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),ms||4200);}
+
+/* Hojas */
+let sheetOnClose=null;
+function openSheet(title,html,low){$('sheetTitle').textContent=title;$('sheetBody').innerHTML=html;$('sheet').classList.toggle('low',!!low);$('sheet').classList.add('on');$('scrim').classList.toggle('on',!low);$('sheetBody').scrollTop=0;}
+function closeSheet(){$('sheet').classList.remove('on');$('scrim').classList.remove('on');if(sel){sel=null;requestRender();}if(sheetOnClose){const f=sheetOnClose;sheetOnClose=null;f();}}
+const on=(id,ev,fn)=>{const el=$(id);if(el)el.addEventListener(ev,fn);};
+const opts=(o,cur,f)=>Object.entries(o).map(([k,v])=>`<option value="${k}"${k===cur?' selected':''}>${esc(f?f(v):v)}</option>`).join('');
+
+function sheetAdd(){
+  const hasR=S.devs.some(d=>d.type==='router');
+  openSheet('Agregar equipo',`<div class="list">${Object.entries(TYPES).map(([k,t])=>`<button type="button" class="typeb" data-add="${k}"${k==='router'&&hasR?' disabled':''}><em>${t.s}</em><b>${t.n}</b><small>${k==='router'&&hasR?'Ya está en el plano.':t.d}</small></button>`).join('')}</div><p class="note">Se agrega en el centro de ${FLOORN[S.floor].toLowerCase()}. Después arrastralo a su lugar.</p>`);
+  $('sheetBody').querySelectorAll('[data-add]').forEach(b=>b.addEventListener('click',()=>{
+    const type=b.dataset.add;pushUndo();const used=new Set(S.devs.map(d=>d.c));let c=0;while(used.has(c)&&c<DCOL.length-1)c++;
+    const n=S.devs.filter(d=>d.type===type).length+1,base={router:'Router',mesh:'Nodo',rep:'Repetidor',ap:'AP'}[type];
+    const d={id:S.seq++,f:S.floor,x:clamp(WX(V.cw/2),0.3,S.W-0.3),y:clamp(WY(V.ch/2),0.3,S.D-0.3),type,name:type==='router'?base:base+' '+n,link:type==='ap'||type==='router'?'cable':type==='rep'?'wifi24':'wifi5',pw:'normal',c,bs:[]};
+    S.devs.push(d);S.example=false;closeSheet();setTool('move');sel={k:'dev',id:d.id};refresh();toast('Listo. Arrastrá '+d.name+' hasta su lugar.');
+  }));
+}
+function linkBox(d){
+  const m=mesh.get(d.id);if(!m)return'';if(d.type==='router')return'<div class="box ok"><b>Origen de la red</b>Todos los enlaces se calculan hacia este equipo. Lo ideal es que quede lo más céntrico posible.</div>';
+  const a=advice(d,m);return`<div class="box ${a.sev}"><b>${a.t}</b>${a.d}</div>`;
+}
+function sheetDev(d){
+  if(!d)return;const isR=d.type==='router';
+  openSheet(TYPES[d.type].n,`
+    <div id="devLink">${linkBox(d)}</div>
+    <label class="fld"><span>Nombre</span><input id="dName" type="text" maxlength="24" value="${esc(d.name)}" autocomplete="off"></label>
+    <div class="grid2">
+      <label class="fld"><span>Tipo</span><select id="dType">${opts(TYPES,d.type,t=>t.n)}</select></label>
+      <label class="fld"><span>Planta</span><select id="dFloor">${Array.from({length:S.floors},(_,i)=>`<option value="${i}"${i===d.f?' selected':''}>${FLOORN[i]}</option>`).join('')}</select></label>
+      ${isR?'':`<label class="fld"><span>Se conecta por</span><select id="dLink">${opts(LINKS,d.link)}</select></label>`}
+      <label class="fld"><span>Potencia de emisión</span><select id="dPw">${opts({baja:'Baja (router de proveedor)',normal:'Normal',alta:'Alta'},d.pw)}</select></label>
+    </div>
+    <div class="btnrow"><button type="button" class="btn" id="dSolo">${S.solo===d.id?'Ver todos los equipos':'Ver solo su señal'}</button><button type="button" class="btn del" id="dDel">Eliminar</button></div>`,true);
+  const upd=()=>{touch();requestAnimationFrame(()=>{const el=$('devLink');if(el)el.innerHTML=linkBox(d);});};
+  on('dName','input',e=>{d.name=e.target.value.trim()||TYPES[d.type].n;buildChips();save();});
+  on('dType','change',e=>{const t=e.target.value;if(t==='router'&&S.devs.some(x=>x.type==='router'&&x!==d)){toast('Ya hay un router principal. Si es un segundo router, cargalo como access point.');e.target.value=d.type;return;}pushUndo();d.type=t;if(t==='router'||t==='ap')d.link='cable';else if(d.link==='cable')d.link=t==='rep'?'wifi24':'wifi5';buildChips();touch();sel={k:'dev',id:d.id};sheetDev(d);});
+  on('dFloor','change',e=>{pushUndo();d.f=+e.target.value;buildChips();upd();});
+  on('dLink','change',e=>{pushUndo();d.link=e.target.value;upd();});
+  on('dPw','change',e=>{pushUndo();d.pw=e.target.value;upd();});
+  on('dSolo','click',()=>{S.solo=S.solo===d.id?null:d.id;if(S.solo!=null&&S.mode!=='meas')S.mode='signal';closeSheet();refresh();});
+  on('dDel','click',()=>{pushUndo();S.devs=S.devs.filter(x=>x!==d);if(S.solo===d.id)S.solo=null;fieldCache.delete(d.id);closeSheet();refresh();});
+}
+function sheetWall(w){
+  if(!w)return;
+  openSheet('Pared · '+m1(Math.hypot(w.x2-w.x1,w.y2-w.y1))+' m',`<div class="fld"><span>Material</span><div class="btnrow" id="wMat">${Object.entries(MAT).map(([k,m])=>`<button type="button" class="chip" data-m="${k}" aria-pressed="${k===w.m}">${m.n}<small>−${m.a[bIdx()]} dB</small></button>`).join('')}</div></div><div class="btnrow"><button type="button" class="btn del" id="wDel">Eliminar pared</button></div>`,true);
+  $('wMat').querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{pushUndo();w.m=b.dataset.m;rebuildWalls();touch();sel={k:'wall',id:w.id};sheetWall(w);}));
+  on('wDel','click',()=>{pushUndo();S.walls=S.walls.filter(x=>x!==w);rebuildWalls();closeSheet();touch();});
+}
+function sheetPoint(p){
+  if(!p)return;const bi=p.mb==='24'?0:1,pr=S.devs.length?bestAt(p.x,p.y,p.f,bi,mesh).r:null;
+  openSheet('Punto de control',`
+    <label class="fld"><span>Nombre</span><input id="pName" type="text" maxlength="24" value="${esc(p.name)}" autocomplete="off"></label>
+    <div class="grid2">
+      <label class="fld"><span>Medición real (dBm)</span><input id="pMeas" type="number" inputmode="decimal" placeholder="ej. −68" value="${p.meas==null?'':p.meas}"></label>
+      <label class="fld"><span>Banda medida</span><select id="pBand">${opts({'24':'2.4 GHz','5':'5 GHz'},p.mb)}</select></label>
+    </div>
+    <div class="box ${pr==null?'':sigSev(pr)}" id="pBox"></div>
+    <p class="note">La medición es opcional. Parate en ese lugar y leé los dBm con una app tipo WiFi Analyzer (Android) o AirPort Utility (iPhone). Con dos o tres mediciones podés calibrar el modelo desde Vivienda.</p>
+    <div class="btnrow"><button type="button" class="btn del" id="pDel">Eliminar punto</button></div>`,true);
+  const box=()=>{const b=p.mb==='24'?0:1,r=S.devs.length?bestAt(p.x,p.y,p.f,b,mesh).r:null,el=$('pBox');if(!el)return;el.className='box '+(r==null?'':sigSev(r));
+    el.innerHTML=r==null?'Agregá equipos para ver la señal calculada.':`<b>Calculado: <span class="num">${fmt(r)} dBm</span> · ${sigLabel(r)}</b>${p.meas!=null?`Medido: <span class="num">${fmt(p.meas)} dBm</span>. Diferencia de <span class="num">${fmt(p.meas-r)} dB</span> contra el modelo.`:(p.mb==='24'?'Cámaras y domótica: buscá −70 dBm o mejor.':'Streaming y videollamadas: buscá −67 dBm o mejor.')}`;};
+  box();
+  on('pName','input',e=>{p.name=e.target.value.trim()||'Punto';save();requestRender();});
+  on('pMeas','change',e=>{let v=parseFloat(e.target.value);if(!Number.isFinite(v))p.meas=null;else{if(v>0)v=-v;p.meas=clamp(Math.round(v),-100,-20);e.target.value=p.meas;}save();box();});
+  on('pBand','change',e=>{p.mb=e.target.value;save();box();});
+  on('pDel','click',()=>{pushUndo();S.pts=S.pts.filter(x=>x!==p);closeSheet();touch();});
+}
+const sgn=v=>(v>=0?'+':'−')+Math.abs(v);
+function devLevel(q,d,bi){let l=null;for(const b of d.bs)if(S.bsBand[b]===bi&&q.r[b]!=null&&(l==null||q.r[b]>l))l=q.r[b];return l;}
+/* Ajusta el modelo a la casa real. Con mediciones de equipos vinculados resuelve por mínimos cuadrados
+   medido − espacio_libre = ajuste − k·paredes  (ajuste en dB y k = cuánto atenúan de verdad las paredes). */
+function calibrate(){
+  const msg=[];
+  for(const bi of[0,1]){const bn=bi?'5':'2.4',pr=[];
+    for(const q of S.samples)for(const d of S.devs){if(!d.bs.length)continue;const l=devLevel(q,d,bi);if(l==null||l<-88)continue;pr.push([obstaclesRaw(d,q.x,q.y,q.f,bi),l-freeRssi(d,q.x,q.y,q.f,bi)]);}
+    if(pr.length>=5){let mx=0,my=0;for(const[x,y]of pr){mx+=x;my+=y;}mx/=pr.length;my/=pr.length;let sxx=0,sxy=0;for(const[x,y]of pr){sxx+=(x-mx)*(x-mx);sxy+=(x-mx)*(y-my);}
+      let k=S.wk[bi];if(pr.length>=12&&sxx/pr.length>16)k=clamp(-sxy/sxx,0.4,2.2);
+      S.wk[bi]=Math.round(k*100)/100;S.cal[bi]=clamp(Math.round(my+k*mx),-25,25);
+      msg.push(`${bn} GHz: ${sgn(S.cal[bi])} dB y paredes ×${String(S.wk[bi]).replace('.',',')} con ${pr.length} lecturas`);continue;}
+    const ps=S.pts.filter(p=>p.meas!=null&&p.mb===(bi?'5':'24'));if(!ps.length)continue;
+    S.cal[bi]=0;const m=computeMesh(S.devs);let t=0;for(const p of ps)t+=p.meas-bestAt(p.x,p.y,p.f,bi,m).r;S.cal[bi]=clamp(Math.round(t/ps.length),-25,25);
+    msg.push(`${bn} GHz: ${sgn(S.cal[bi])} dB con ${ps.length} ${ps.length>1?'puntos':'punto'}`);}
+  modelVer++;return msg;
+}
+function measuredLink(d,p,bi){if(!p.bs.length)return null;const a=[];for(const q of S.samples){if(q.f!==d.f||Math.hypot(q.x-d.x,q.y-d.y)>1.2)continue;const l=devLevel(q,p,bi);if(l!=null)a.push(l);}return a.length?Math.round(a.reduce((x,v)=>x+v,0)/a.length):null;}
+function sheetHome(){
+  const f=S.floor,nMeas=S.pts.filter(p=>p.meas!=null).length+S.samples.length;
+  openSheet('Vivienda',`
+    <div class="grid2">
+      <label class="fld"><span>Frente (m)</span><input id="hW" type="number" inputmode="decimal" min="3" max="40" step="0.5" value="${S.W}"></label>
+      <label class="fld"><span>Fondo (m)</span><input id="hD" type="number" inputmode="decimal" min="3" max="40" step="0.5" value="${S.D}"></label>
+      <label class="fld"><span>Plantas</span><select id="hF">${opts({1:'1 planta',2:'2 plantas',3:'3 plantas'},String(S.floors))}</select></label>
+      <label class="fld"><span>Altura por planta (m)</span><input id="hH" type="number" inputmode="decimal" min="2.2" max="4.5" step="0.1" value="${S.H}"></label>
+    </div>
+    <label class="fld"><span>Entrepiso</span><select id="hS">${opts(SLAB,S.slab,v=>`${v.n} (−${v.a[0]} / −${v.a[1]} dB)`)}</select></label>
+    <p class="note">Cargá el rectángulo que contiene toda la casa, patio incluido si querés cobertura afuera.</p>
+    <div class="fld"><span>Plano de fondo · ${FLOORN[f]}</span><div class="btnrow"><label class="btn" for="hBg">Subir foto del plano</label><input id="hBg" type="file" accept="image/*" hidden>${S.bg[f]?'<button type="button" class="btn" id="hBgX">Quitar foto</button>':''}${f>0?'<button type="button" class="btn" id="hCopy">Copiar paredes de la planta de abajo</button>':''}</div><p class="note">La foto se estira al rectángulo de la planta para que calques las paredes encima.</p></div>
+    <div class="fld"><span>Calibración con mediciones reales</span><div class="box"><span class="num">2.4 GHz ${sgn(S.cal[0])} dB, paredes ×${S.wk[0]} · 5 GHz ${sgn(S.cal[1])} dB, paredes ×${S.wk[1]}</span><br>${S.samples.length?S.samples.length+' mediciones automáticas guardadas.':nMeas?nMeas+' punto'+(nMeas>1?'s':'')+' con medición cargada.':'Todavía no hay mediciones. Usá Medir en la app de Android o cargá dBm a mano con Punto.'}</div><div class="btnrow"><button type="button" class="btn acc" id="hCal"${nMeas?'':' disabled'}>Calibrar el modelo</button><button type="button" class="btn" id="hCal0">Volver a cero</button>${S.samples.length?'<button type="button" class="btn del" id="hSmpX">Borrar mediciones</button>':''}</div></div>
+    <div class="fld"><span>Empezar</span><div class="btnrow"><button type="button" class="btn acc" id="hNew">Vaciar y dibujar mi vivienda</button><button type="button" class="btn" id="hEx">Cargar el ejemplo</button></div></div>
+    <label class="fld"><span>Copia de seguridad (texto)</span><textarea id="hTxt" placeholder="Pegá acá un plano copiado antes para recuperarlo." spellcheck="false"></textarea></label>
+    <div class="btnrow"><button type="button" class="btn" id="hExp">Copiar mi plano</button><button type="button" class="btn" id="hImp">Cargar desde el texto</button></div>
+    <p class="note">El plano se guarda solo en este navegador. Copialo y guardalo en tus notas para no perderlo o para pasarlo a otro dispositivo.</p>`);
+  const num=(id,key,a,b)=>on(id,'change',e=>{const v=parseFloat(e.target.value);if(!Number.isFinite(v)){e.target.value=S[key];return;}pushUndo();S[key]=clamp(v,a,b);e.target.value=S[key];fit();modelVer++;touch();});
+  num('hW','W',3,40);num('hD','D',3,40);num('hH','H',2.2,4.5);
+  on('hF','change',e=>{const n=+e.target.value;pushUndo();if(n<S.floors){S.walls=S.walls.filter(w=>w.f<n);S.devs=S.devs.filter(d=>d.f<n);S.pts=S.pts.filter(p=>p.f<n);S.samples=S.samples.filter(q=>q.f<n);}S.floors=n;S.floor=Math.min(S.floor,n-1);rebuildWalls();refresh();});
+  on('hS','change',e=>{pushUndo();S.slab=e.target.value;modelVer++;touch();});
+  on('hBg','change',e=>{const file=e.target.files&&e.target.files[0];if(!file)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1100/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);S.bg[f]=c.toDataURL('image/jpeg',.72);loadBg();save();toast('Foto cargada. Calcá las paredes con Pared o Ambiente.');sheetHome();};im.onerror=()=>toast('No pude leer esa imagen. Probá con una foto JPG o PNG.');im.src=rd.result;};rd.readAsDataURL(file);});
+  on('hBgX','click',()=>{S.bg[f]=null;loadBg();save();sheetHome();});
+  on('hCopy','click',()=>{pushUndo();let n=0;for(const w of S.walls.filter(w=>w.f===f-1))n+=addWall(f,w.x1,w.y1,w.x2,w.y2,w.m);rebuildWalls();touch();toast(n?'Paredes copiadas. Ajustá las que cambian.':'No había paredes nuevas para copiar.');});
+  on('hCal','click',()=>{pushUndo();const m=calibrate();touch();toast(m.length?'Modelo ajustado. '+m.join(' · '):'Faltan mediciones de equipos vinculados para ajustar.',7000);sheetHome();});
+  on('hSmpX','click',()=>{pushUndo();S.samples=[];touch();sheetHome();toast('Mediciones borradas. Podés recuperarlas con Deshacer.');});
+  on('hCal0','click',()=>{pushUndo();S.cal=[0,0];S.wk=[1,1];modelVer++;touch();sheetHome();});
+  on('hNew','click',()=>{pushUndo();S.walls=[];S.devs=[];S.pts=[];S.samples=[];S.bsBand={};S.solo=null;S.example=false;S.cal=[0,0];S.wk=[1,1];rebuildWalls();closeSheet();refresh();toast('Plano vacío. Empezá por Ambiente para dibujar las habitaciones.',5000);});
+  on('hEx','click',()=>{pushUndo();const bg=S.bg;S=example();S.bg=bg;rebuildWalls();fit();closeSheet();refresh();});
+  on('hExp','click',()=>{const t=snapshot();$('hTxt').value=t;if(native.ok&&native.copy(t)){toast('Plano copiado. Pegalo en tus notas para guardarlo.');return;}(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Plano copiado. Pegalo en tus notas para guardarlo.'),()=>{$('hTxt').select();toast('Seleccioné el texto: copialo a mano.');});});
+  on('hImp','click',()=>{let o=null;try{o=normalize(JSON.parse($('hTxt').value));}catch(e){}if(!o){toast('Ese texto no es un plano válido. Pegá el texto completo que copiaste.');return;}pushUndo();o.bg=S.bg;S=o;rebuildWalls();fit();closeSheet();refresh();toast('Plano cargado.');});
+}
+
+/* ───────── Medición automática: puente con la app nativa de Android ───────── */
+const NB=window.WifiBridge||null;
+const native={ok:!!NB,
+  status(){try{return JSON.parse(NB.getStatus());}catch(e){return null;}},
+  scanList(){try{return JSON.parse(NB.getScan())||[];}catch(e){return[];}},
+  scan(){try{return!!NB.scan();}catch(e){return false;}},
+  perms(){try{NB.requestPermissions();}catch(e){}},
+  open(k){try{NB.openSettings(k);}catch(e){}},
+  copy(t){try{NB.copy(t);return true;}catch(e){return false;}}};
+let live=null,pollT=0,nextScan=0,throttled=false,pending=null,walk=null;
+const goodBssid=b=>b&&b!=='02:00:00:00:00:00'&&b!=='00:00:00:00:00:00';
+const readyMsg=st=>!native.ok?'La medición automática funciona en la app de Android.':!st?'No pude leer el WiFi del celular.':!st.perm?'Falta el permiso de ubicación precisa: Android lo exige para leer el WiFi.':!st.wifi?'Encendé el WiFi del celular.':!st.loc?'Encendé la ubicación del celular: Android la exige para leer las redes.':!st.conn?'Conectate al WiFi de la casa.':'';
+function nameOfBssid(b){const d=S.devs.find(d=>d.bs.includes(b));return d?d.name:null;}
+/* Junta una lectura: promedio de la red conectada + último escaneo (solo redes de la casa o vinculadas) */
+function collect(reads,maxAge){
+  const r={},acc={};let ssid='';
+  for(const c of reads){if(!c||!goodBssid(c.bssid)||c.rssi<=-100||c.rssi>=0)continue;if(c.ssid)ssid=c.ssid;(acc[c.bssid]=acc[c.bssid]||[]).push(c.rssi);S.bsBand[c.bssid]=bandOfFreq(c.freq);}
+  const linked=new Set(S.devs.flatMap(d=>d.bs));
+  for(const e of native.scanList()){if(e.a>maxAge||e.l<=-100||!goodBssid(e.b)||acc[e.b])continue;if(!(linked.has(e.b)||(ssid&&e.s===ssid)))continue;S.bsBand[e.b]=bandOfFreq(e.f);r[e.b]=e.l;}
+  for(const b in acc)r[b]=Math.round(acc[b].reduce((a,v)=>a+v,0)/acc[b].length);
+  return r;
+}
+function measureTap(x,y){
+  const st=native.ok?native.status():null,msg=readyMsg(st);if(msg){toast(msg);updateLive();return;}
+  if(pending)return;
+  if(S.walkMode){walkTap(x,y);return;}
+  const p=pending={x,y,f:S.floor,reads:[]};native.scan();nextScan=Date.now()+6000;
+  const rd=()=>{const q=native.status();if(q&&q.conn)p.reads.push(q.conn);};
+  rd();setTimeout(rd,900);setTimeout(rd,1800);setTimeout(rd,2700);
+  setTimeout(()=>{pending=null;const r=collect(p.reads,7000);
+    if(!Object.keys(r).length){toast('No pude leer señal en ese punto. Revisá que el celular siga conectado al WiFi.');requestRender();return;}
+    pushUndo();S.samples.push({f:p.f,x:p.x,y:p.y,t:Date.now(),r});S.example=false;touch();},3400);
+  requestRender();
+}
+function walkTap(x,y){
+  const now=Date.now();
+  if(!walk||walk.f!==S.floor){walk={f:S.floor,x,y,t:now,buf:[]};native.scan();$('mEnd').hidden=false;toast('Inicio marcado. Caminá derecho y a paso parejo, y tocá el plano donde llegaste.',5000);requestRender();return;}
+  const dt=now-walk.t;
+  if(walk.buf.length&&dt>800){pushUndo();for(const b of walk.buf){const k=c01((b.t-walk.t)/dt);S.samples.push({f:walk.f,x:Math.round((walk.x+(x-walk.x)*k)*100)/100,y:Math.round((walk.y+(y-walk.y)*k)*100)/100,t:b.t,r:b.r});}S.example=false;}
+  walk={f:S.floor,x,y,t:now,buf:[]};touch();
+}
+function poll(){
+  live=native.ok?native.status():null;const now=Date.now();
+  if(live&&live.perm&&live.wifi&&live.loc&&now>=nextScan){const ok=native.scan();throttled=!ok;nextScan=now+(ok?(walk?3500:8000):20000);}
+  if(walk&&live&&live.conn){const r=collect([live.conn],1400);if(Object.keys(r).length)walk.buf.push({t:now,r});}
+  updateLive();
+}
+function startPoll(){stopPoll();if(native.ok){poll();pollT=setInterval(poll,1000);}else updateLive();}
+function stopPoll(){clearInterval(pollT);pollT=0;}
+function updateLive(){
+  const el=$('liveBox');if(!el)return;let h;const st=live;
+  if(!native.ok)h='<div class="txt"><b>La medición automática funciona en la app de Android</b>En el navegador se ve el mapa calculado y las mediciones ya guardadas.</div>';
+  else if(!st)h='<div class="txt"><b>Leyendo el WiFi del celular</b></div>';
+  else if(!st.perm)h='<div class="txt"><b>Falta el permiso de ubicación</b>Android lo exige para leer el WiFi. Elegí "Precisa".</div><button type="button" class="btn acc" data-n="perm">Dar permiso</button>';
+  else if(!st.wifi)h='<div class="txt"><b>El WiFi está apagado</b>Encendelo y conectate a la red de la casa.</div><button type="button" class="btn acc" data-n="wifi">Abrir WiFi</button>';
+  else if(!st.loc)h='<div class="txt"><b>La ubicación está apagada</b>Android la exige para leer las redes WiFi.</div><button type="button" class="btn acc" data-n="loc">Encender</button>';
+  else if(!st.conn)h='<div class="txt"><b>Sin conexión WiFi</b>Conectate a la red de la casa para medir.</div><button type="button" class="btn acc" data-n="wifi">Abrir WiFi</button>';
+  else{const c=st.conn,r=c.rssi,who=nameOfBssid(c.bssid)||c.ssid||'Red WiFi',b=r+5,v=b>-45?'muy cerca, alejalo':b>=-65?'buen lugar':b>=-72?'justo, acercalo un poco':'lejos, no sirve';
+    h=`<div class="big"><i class="dot ${sigSev(r)}"></i>${fmt(r)}<small style="font-size:12px">dBm</small></div><div class="txt"><b>${esc(who)} · ${c.freq<3000?'2.4':'5'} GHz${c.link>0?' · '+c.link+' Mbps':''}</b>Un nodo acá, enlazado a ${esc(who)}: ${v}.${S.walkMode?(walk?' Grabando tramo: '+walk.buf.length+' lecturas.':' Tocá el plano para marcar el inicio.'):' Tocá el plano donde estás parado.'}</div>`;}
+  if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;}
+}
+function sheetLink(){
+  const st=native.ok?native.status():null,msg=readyMsg(st);
+  const rows=S.devs.map(d=>`<div class="box ${d.bs.length?'ok':''}"><b>${esc(d.name)} · ${FLOORS[d.f]}</b>${d.bs.length?`<div class="bs">${d.bs.map(b=>(S.bsBand[b]?'5 GHz ':'2.4 GHz ')+b).join('<br>')}</div>`:'Sin vincular.'}<div class="btnrow" style="margin-top:6px"><button type="button" class="btn acc" data-lk="${d.id}"${msg?' disabled':''}>Vincular: estoy al lado</button>${d.bs.length?`<button type="button" class="btn" data-ul="${d.id}">Quitar</button>`:''}</div></div>`).join('');
+  openSheet('Vincular equipos',`
+    <p class="note">Parate a menos de 1 m de cada equipo real, con el equipo encendido, y tocá Vincular. Así la app reconoce qué señal es de cada uno y puede mostrar su mapa medido por separado y calibrar el modelo.</p>
+    ${msg?`<div class="box warn">${msg}</div>`:''}
+    <div class="list">${rows||'<div class="box">Primero agregá los equipos al plano con la herramienta Equipo.</div>'}</div>
+    <div class="h3">Para medir más rápido</div>
+    <p class="note">Android permite solo 4 escaneos cada 2 minutos${throttled?' y ahora mismo los está limitando':''}. La señal de la red conectada se lee igual cada segundo. Para leer todos los nodos sin esperar, activá las Opciones de desarrollador y apagá "Limitación de búsqueda de Wi-Fi".</p>
+    <div class="btnrow"><button type="button" class="btn" id="lkDev"${native.ok?'':' disabled'}>Abrir opciones de desarrollador</button></div>`);
+  on('lkDev','click',()=>native.open('dev'));
+  $('sheetBody').querySelectorAll('[data-ul]').forEach(b=>b.addEventListener('click',()=>{const d=devById(+b.dataset.ul);if(d){pushUndo();d.bs=[];touch();sheetLink();}}));
+  $('sheetBody').querySelectorAll('[data-lk]').forEach(b=>b.addEventListener('click',()=>{
+    const d=devById(+b.dataset.lk);if(!d)return;b.disabled=true;b.textContent='Escaneando, no te muevas';native.scan();nextScan=Date.now()+6000;
+    setTimeout(()=>{const q=native.status(),c=q&&q.conn,ssid=c&&c.ssid||'',taken=new Set(S.devs.filter(o=>o!==d).flatMap(o=>o.bs));
+      let list=native.scanList().filter(e=>goodBssid(e.b)&&!taken.has(e.b)&&(!ssid||e.s===ssid));const fresh=list.filter(e=>e.a<8000);if(fresh.length)list=fresh;else list=list.filter(e=>e.a<40000);
+      const pick=[];for(const bi of[0,1]){const best=list.filter(e=>bandOfFreq(e.f)===bi).sort((a,z)=>z.l-a.l)[0];if(best&&best.l>=-52){pick.push(best.b);S.bsBand[best.b]=bi;}}
+      if(!pick.length&&c&&goodBssid(c.bssid)&&c.rssi>=-48&&!taken.has(c.bssid)){pick.push(c.bssid);S.bsBand[c.bssid]=bandOfFreq(c.freq);}
+      if(!pick.length){toast('No encontré una señal fuerte de tu red acá. Acercate a menos de 1 m del equipo y probá de nuevo.',6000);sheetLink();return;}
+      pushUndo();d.bs=pick;touch();sheetLink();toast(d.name+' vinculado en '+pick.map(x=>S.bsBand[x]?'5 GHz':'2.4 GHz').join(' y ')+'.');},3600);
+  }));
+}
+window.onNativeScan=()=>{if(tool==='measure')updateLive();};
+window.onNativePerm=()=>{if(tool==='measure')poll();};
+window.onNativeBack=()=>{if($('sheet').classList.contains('on')){closeSheet();return true;}if(tool!=='move'){setTool('move');return true;}return false;};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPoll();else if(tool==='measure')startPoll();});
+
+/* ───────── Diagnóstico ───────── */
+function advice(d,m){
+  const st=linkState(m),nm=esc(d.name);
+  if(st==='cable')return{sev:'ok',t:`${nm}: por cable`,d:'Rinde al 100 %. Ubicalo donde falte cobertura, no depende de la señal de otro equipo.'};
+  if(m.orphan)return{sev:'bad',t:`${nm}: sin red a la que enlazarse`,d:'Falta el router principal en el plano.'};
+  const p=devById(m.parent),pn=esc(p.name),bi=d.link==='wifi24'?0:1,b=m.b,dist=dist3(p,d.x,d.y,d.f),obs=Math.round(obstacles(p,d.x,d.y,d.f,bi));
+  const head=`<span class="num">${fmt(b)} dBm</span> contra ${pn}, a ${m1(dist)} m${obs?` y con ${obs} dB de paredes o losa en el medio`:''}. `;
+  let r;
+  if(st==='ok')r={sev:'ok',t:`${nm}: enlace correcto`,d:head+(b>-55?'Tiene margen: si te falta cobertura más lejos, podés alejarlo un poco.':'Está en la franja ideal de −55 a −65 dBm.')};
+  else if(st==='cerca'){const mv=dist*Math.pow(10,(b+55)/22)-dist;r={sev:'warn',t:`${nm}: demasiado cerca`,d:head+`Repite casi la misma zona que ${pn}. Alejalo unos ${m1(Math.max(1,mv))} m hacia donde falta señal.`};}
+  else{const mv=dist-dist*Math.pow(10,(b+62)/22);const how=obs>=8?`Ubicalo con una pared menos en el medio o acercalo unos ${m1(Math.max(.5,mv))} m a ${pn}.`:`Acercalo unos ${m1(Math.max(.5,mv))} m a ${pn}.`;
+    if(st==='justo')r={sev:'warn',t:`${nm}: enlace justo`,d:head+'Funciona, pero repite a velocidad reducida. '+how};
+    else if(st==='debil')r={sev:'bad',t:`${nm}: enlace débil`,d:head+'El celular va a mostrar señal llena, pero internet lento o con cortes. '+how+' Si podés, conectalo por cable.'};
+    else r={sev:'bad',t:`${nm}: no llega a enlazarse`,d:head+'Con esta señal no repite nada. '+how};}
+  if(m.hops>=(d.type==='rep'?2:3))r.d+=` Además está a ${m.hops} saltos del router: cada salto inalámbrico resta velocidad. Buscá que cuelgue directo del router.`;
+  if(d.type==='rep'&&st==='ok')r.d+=' Un repetidor entrega cerca de la mitad de la velocidad que recibe.';
+  const ml=measuredLink(d,p,bi);if(ml!=null)r.d+=` Medido con el celular junto al equipo: <span class="num">${fmt(ml)} dBm</span> de ${pn}. El equipo recibe unos 5 dB más que el celular.`;
+  return r;
+}
+function sheetDiag(){
+  const bi=bIdx(),cov=S.devs.length?coverageAll(bi):[],items=[];
+  if(!S.devs.some(d=>d.type==='router'))items.push({sev:'bad',t:'Falta el router principal',d:'Agregalo con Equipo: es el origen de la red y todos los enlaces se calculan contra él.'});
+  for(const d of S.devs){if(d.type==='router')continue;items.push(advice(d,mesh.get(d.id)));}
+  cov.forEach((c,f)=>{const p=Math.round(c*100);items.push({sev:p>=85?'ok':p>=65?'warn':'bad',t:`${FLOORN[f]}: ${p} % con señal buena`,d:p>=85?'Cobertura resuelta en esta planta.':'Mirá las zonas rojas del mapa en esa planta. Probá Optimizar o sumar un equipo cerca del borde de la zona con señal.'});});
+  const pts=S.pts.map(p=>{const r=S.devs.length?bestAt(p.x,p.y,p.f,bi,mesh).r:null;return`<div class="box ${r==null?'':sigSev(r)}"><b>${esc(p.name)} · ${FLOORS[p.f]}</b>${r==null?'Sin equipos.':`<span class="num">${fmt(r)} dBm</span> · ${sigLabel(r)}`}${p.meas!=null?` · medido <span class="num">${fmt(p.meas)}</span> en ${p.mb==='24'?'2.4':'5'} GHz`:''}</div>`;}).join('');
+  openSheet('Diagnóstico · '+(S.band==='24'?'2.4':'5')+' GHz',`
+    <div class="list">${items.map(i=>`<div class="box ${i.sev}"><b>${i.t}</b>${i.d}</div>`).join('')}</div>
+    ${pts?`<div class="h3">Puntos de control</div><div class="list">${pts}</div>`:''}
+    <div class="h3">Optimizar ubicación</div>
+    <label class="check"><input type="checkbox" id="oRouter"> Mover también el router (si podés cambiarlo de lugar)</label>
+    <div class="btnrow"><button type="button" class="btn acc" id="oGo">Buscar la mejor ubicación</button></div>
+    <p class="note">Prueba cientos de posiciones para cada equipo y se queda con la que da mejor calidad promedio en todas las plantas, respetando el enlace entre nodos. Los puntos de control pesan más.</p>
+    <div class="h3">Reglas de instalación</div>
+    <ul class="tips">
+      <li>El nodo va a mitad de camino, no en la zona sin señal: tiene que recibir bien para repetir bien.</li>
+      <li>Enlace entre nodos ideal: entre −55 y −65 dBm. Por debajo de −70 se cae la velocidad.</li>
+      <li>Entre plantas, ubicá los nodos lo más encolumnados posible: la losa se atraviesa mejor en vertical.</li>
+      <li>Altura de 1 a 1,5 m, a la vista, lejos de heladeras, espejos, microondas y tableros eléctricos.</li>
+      <li>Si podés unir nodos con cable Ethernet, hacelo: es la mejora más grande que existe en mesh.</li>
+      <li>Cámaras y domótica usan 2.4 GHz: revisá el mapa en esa banda y buscá −70 dBm o mejor.</li>
+      <li>2.4 GHz en canal 1, 6 u 11 con ancho de 20 MHz. 5 GHz con ancho de 80 MHz.</li>
+    </ul>`);
+  on('oGo','click',()=>{const r=$('oRouter').checked;closeSheet();optimize(r);});
+}
+
+/* ───────── Optimizador: descenso por coordenadas sobre una grilla de candidatos ───────── */
+function nearWall(x,y,f,lim){for(const w of wallsByFloor[f])if(segDist(x,y,w[0],w[1],w[2],w[3])<lim)return true;return false;}
+let optimizing=false;
+async function optimize(withRouter){
+  if(optimizing)return;if(!S.devs.some(d=>d.type==='router')){toast('Primero agregá el router principal con Equipo.');return;}
+  const real=S.devs,movable=real.filter(d=>d.type!=='router'||withRouter);
+  if(!movable.length){toast('Sumá al menos un nodo, repetidor o access point para optimizar.');return;}
+  optimizing=true;$('optBtn').disabled=true;$('optBtn').textContent='Calculando';await new Promise(r=>setTimeout(r,30));
+  const bi=bIdx(),sp=gridSpec(280,0.5),nc=sp.cols*sp.rows,devs=real.map(d=>({...d})),F=new Map();
+  const calc=d=>{const a=[];for(let f=0;f<S.floors;f++)a.push(devField(d,f,bi,sp));return a;};
+  for(const d of devs)F.set(d.id,calc(d));
+  const wP=Math.max(4,nc*S.floors*0.03);
+  const score=()=>{const ms=computeMesh(devs);let sum=0,n=0;
+    for(let f=0;f<S.floors;f++)for(let i=0;i<nc;i++){let q=0;for(const d of devs){const Q=ms.get(d.id).Q;if(Q<=0)continue;let u=(F.get(d.id)[f][i]+82)/20;u=(u>1?1:u<0?0:u)*Q;if(u>q)q=u;}sum+=q;n++;}
+    for(const p of S.pts){let q=0;for(const d of devs){const Q=ms.get(d.id).Q;if(Q<=0)continue;const u=c01((rssiAt(d,p.x,p.y,p.f,bi,RXPHONE)+82)/20)*Q;if(u>q)q=u;}sum+=q*wP;n+=wP;}
+    return sum/n;};
+  const before=score(),step=Math.max(0.5,Math.min(S.W,S.D)/12);
+  for(let pass=0;pass<2;pass++)for(const m of movable){const d=devs.find(x=>x.id===m.id);let best={x:d.x,y:d.y,s:score()};
+    const tryAt=(x,y)=>{x=Math.round(x*20)/20;y=Math.round(y*20)/20;if(x<0.4||y<0.4||x>S.W-0.4||y>S.D-0.4||nearWall(x,y,d.f,0.3))return;d.x=x;d.y=y;F.set(d.id,calc(d));const s=score();if(s>best.s+1e-4)best={x,y,s};};
+    for(let x=0.5;x<=S.W-0.45;x+=step)for(let y=0.5;y<=S.D-0.45;y+=step)tryAt(x,y);
+    for(const r of[step/2,step/4]){const bx=best.x,by=best.y;for(const dx of[-r,0,r])for(const dy of[-r,0,r])if(dx||dy)tryAt(bx+dx,by+dy);}
+    d.x=best.x;d.y=best.y;F.set(d.id,calc(d));await new Promise(r=>setTimeout(r,0));}
+  const after=score();optimizing=false;$('optBtn').disabled=false;$('optBtn').textContent='Optimizar';
+  const a=Math.round(before*100),b=Math.round(after*100);
+  if(b<=a){toast(`La ubicación actual ya es la mejor que encuentro para este plano (calidad ${a} %).`,5000);return;}
+  pushUndo();for(const d of devs){const o=devById(d.id);if(o){o.x=d.x;o.y=d.y;}}S.example=false;probe=null;touch();
+  toast(`Calidad promedio: ${a} % → ${b} %. Si un lugar no te sirve, arrastrá el equipo al enchufe más cercano y mirá el mapa.`,7000);
+}
+
+/* ───────── Arranque ───────── */
+function fit(){V.z=1;V.px=0;V.py=0;requestRender();}
+function loadBg(){for(let f=0;f<3;f++){if(S.bg[f]){const im=new Image();im.onload=requestRender;im.src=S.bg[f];bgImg[f]=im;}else bgImg[f]=null;}requestRender();}
+$('bandSeg').addEventListener('click',e=>{const b=e.target.closest('[data-band]');if(!b)return;S.band=b.dataset.band;syncSegs();touch();});
+$('modeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;if(S.mode!=='signal'&&S.mode!=='meas'&&S.solo!=null){S.solo=null;buildChips();}syncSegs();touch();
+  if(S.mode==='quality')toast('Calidad combina la señal que recibís con el enlace del nodo que te atiende.',4500);else if(S.mode==='zones')toast('Zonas muestra qué equipo atiende cada lugar de la planta.');
+  else if(S.mode==='meas'&&!S.samples.length)toast(native.ok?'Medido muestra las lecturas reales. Tocá Medir y después el plano donde estás parado.':'Medido muestra lecturas reales tomadas con la app de Android.',5000);});
+$('floorTabs').addEventListener('click',e=>{const b=e.target.closest('[data-floor]');if(!b)return;S.floor=+b.dataset.floor;sel=null;probe=null;buildTabs();touch();});
+$('devChips').addEventListener('click',e=>{const b=e.target.closest('[data-solo]');if(!b)return;S.solo=b.dataset.solo===''?null:+b.dataset.solo;if(S.solo!=null&&S.mode!=='signal'&&S.mode!=='meas'){S.mode='signal';syncSegs();}buildChips();touch();});
+$('matBar').addEventListener('click',e=>{const b=e.target.closest('[data-mat]');if(!b)return;mat=b.dataset.mat;buildMats();});
+$('tools').addEventListener('click',e=>{const b=e.target.closest('[data-tool]');if(!b)return;if(b.dataset.tool==='dev')sheetAdd();else setTool(b.dataset.tool);});
+$('info').addEventListener('click',e=>{if(e.target.id==='exGo')sheetHome();});
+$('btnHome').addEventListener('click',sheetHome);$('sumBtn').addEventListener('click',sheetDiag);$('optBtn').addEventListener('click',()=>optimize(false));
+$('liveBox').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;if(b.dataset.n==='perm')native.perms();else native.open(b.dataset.n);});
+$('walkSeg').addEventListener('click',e=>{const b=e.target.closest('[data-walk]');if(!b)return;S.walkMode=b.dataset.walk==='1';walk=null;$('mEnd').hidden=true;syncSegs();save();updateLive();requestRender();
+  if(S.walkMode)toast('Caminata: tocá donde arrancás, caminá derecho a paso parejo y tocá donde llegás. Las lecturas se reparten en el tramo.',6500);});
+$('mEnd').addEventListener('click',()=>{walk=null;$('mEnd').hidden=true;updateLive();requestRender();});
+$('mLink').addEventListener('click',sheetLink);
+$('mCal').addEventListener('click',()=>{pushUndo();const m=calibrate();touch();toast(m.length?'Modelo ajustado. '+m.join(' · '):'Para calibrar, vinculá los equipos y tomá al menos 5 mediciones.',7000);});
+$('btnUndo').addEventListener('click',doUndo);$('btnFit').addEventListener('click',fit);
+$('sheetClose').addEventListener('click',closeSheet);$('scrim').addEventListener('click',closeSheet);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet();});
+function start(data){
+  S=normalize(data&&data.v?data:null);
+  if(!S){try{S=normalize(JSON.parse(localStorage.getItem(KEY)));}catch(e){S=null;}}
+  if(!S)S=example();
+  $('btnUndo').disabled=true;rebuildWalls();loadBg();buildTabs();buildChips();syncSegs();setTool('move');
+  if(window.ResizeObserver)new ResizeObserver(resize).observe(stage);else window.addEventListener('resize',resize);
+  resize();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(requestRender);
+}
+const hot=window.claude&&window.claude.hot;
+try{if(hot&&hot.snapshot)hot.snapshot(()=>JSON.parse(snapshot()));}catch(e){}
+if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data||{});
+// Solo para pruebas del modelo
+window.__wifi={get S(){return S;},sx:x=>X(x),sy:y=>Y(y),freeRssi,obstaclesRaw,calibrate,rssiAt,computeMesh,optimize,coverageAll,addWall,rebuildWalls};
+})();
+</script>
+</body>
+</html>
